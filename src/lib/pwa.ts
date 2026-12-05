@@ -47,6 +47,10 @@ export function isStandalone(): boolean {
   return (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches) || nav.standalone === true;
 }
 
+export function isAndroid(): boolean {
+  return /android/i.test(navigator.userAgent);
+}
+
 export function isIOS(): boolean {
   return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }

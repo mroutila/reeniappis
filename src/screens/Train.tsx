@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { Badge } from '../components/Badge.tsx';
 import { Confirm } from '../components/Confirm.tsx';
 import { NumInput } from '../components/NumInput.tsx';
+import { Welcome } from './Welcome.tsx';
 import type { Data } from '../lib/db.ts';
 import { deleteSession, finishSession } from '../lib/db.ts';
 import { nextWeight, type Suggestion } from '../lib/progression.ts';
@@ -15,21 +16,13 @@ interface Props {
   onDraft: (s: Session) => void;
   onOverride: (o: Override) => void;
   reload: () => Promise<unknown>;
-  goPlan: () => void;
+  goPlan: (intent?: 'new') => void;
 }
 
 export function Train({ data, onDraft, onOverride, reload, goPlan }: Props) {
   const { plan, sessions, overrides, settings } = data;
   if (!plan) {
-    return (
-      <section class="empty">
-        <h2>No plan yet</h2>
-        <p>Import your training plan to start logging workouts.</p>
-        <button type="button" class="btn big" onClick={goPlan}>
-          Import a plan
-        </button>
-      </section>
-    );
+    return <Welcome data={data} reload={reload} onCreate={() => goPlan('new')} onImport={() => goPlan()} />;
   }
 
   const suggest = (ex: Exercise) =>

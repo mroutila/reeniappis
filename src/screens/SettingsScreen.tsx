@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Confirm } from '../components/Confirm.tsx';
-import { type Backup, backupFileName, backupJson, downloadText, parseBackup, REMINDER_OPTIONS } from '../lib/backup.ts';
+import { HowTo } from '../components/HowTo.tsx';
+import { InstallCard } from '../components/InstallCard.tsx';
+import { RestoreBackup } from '../components/RestoreBackup.tsx';
+import { backupFileName, backupJson, downloadText, REMINDER_OPTIONS } from '../lib/backup.ts';
 import type { Data } from '../lib/db.ts';
-import { resetAll, restoreBackup, saveSettings } from '../lib/db.ts';
-import { canPromptInstall, isIOS, isStandalone, onInstallChange, promptInstall } from '../lib/pwa.ts';
+import { resetAll, saveSettings } from '../lib/db.ts';
 import type { ProgressionMode, Settings, Theme, Unit } from '../lib/types.ts';
 
 const THEMES: { id: Theme; label: string }[] = [
@@ -27,7 +29,16 @@ export function SettingsScreen({ data, reload }: { data: Data; reload: () => Pro
     <section>
       <h2 class="h">Settings</h2>
 
-      <InstallCard />
+      <InstallCard variant="settings" />
+
+      <article class="card">
+        <details>
+          <summary>
+            <strong>How to use</strong>
+          </summary>
+          <HowTo />
+        </details>
+      </article>
 
       <article class="card">
         <h3>Weight increases</h3>
@@ -98,55 +109,6 @@ export function SettingsScreen({ data, reload }: { data: Data; reload: () => Pro
   );
 }
 
-function InstallCard() {
-  const [, rerender] = useState(0);
-  const [msg, setMsg] = useState('');
-  useEffect(() => onInstallChange(() => rerender((n) => n + 1)), []);
-
-  if (isStandalone()) {
-    return (
-      <article class="card">
-        <h3>App</h3>
-        <p>✓ Installed on this device. It opens from your home screen and works offline.</p>
-      </article>
-    );
-  }
-
-  return (
-    <article class="card">
-      <h3>Install the app</h3>
-      <p class="muted">Installed, it opens full screen from your home screen and works without a connection.</p>
-      {canPromptInstall() ? (
-        <button
-          type="button"
-          class="btn"
-          onClick={async () => {
-            const ok = await promptInstall();
-            setMsg(ok ? 'Installing… open it from your home screen.' : '');
-          }}
-        >
-          Install Reeniäppi
-        </button>
-      ) : isIOS() ? (
-        <ol class="steps">
-          <li>
-            Tap the <strong>Share</strong> button: in Safari it's at the bottom, in Firefox it's in the address bar.
-          </li>
-          <li>
-            Choose <strong>Add to Home Screen</strong>, then <strong>Add</strong>.
-          </li>
-        </ol>
-      ) : (
-        <p>Open your browser's menu and choose <strong>Install app</strong> or <strong>Add to Home Screen</strong>.</p>
-      )}
-      {msg && <p class="muted" role="status">{msg}</p>}
-      <p class="muted">
-        Already logged workouts in the browser? The installed app may keep its own storage, so export a backup here and
-        import it in the app.
-      </p>
-    </article>
-  );
-}
 
 interface BackupProps {
   data: Data;
@@ -157,8 +119,6 @@ interface BackupProps {
 
 function BackupCard({ data, reload, onExported, onReminder }: BackupProps) {
   const [msg, setMsg] = useState('');
-  const [error, setError] = useState('');
-  const [pending, setPending] = useState<Backup | null>(null);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const done = data.sessions.filter((s) => s.status === 'done').length;
 
@@ -187,29 +147,6 @@ function BackupCard({ data, reload, onExported, onReminder }: BackupProps) {
     } catch {
       setMsg("Couldn't copy here. Use Export backup instead.");
     }
-  };
-
-  const onFile = async (e: Event) => {
-    const input = e.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    setMsg('');
-    setError('');
-    setPending(null);
-    if (!file) return;
-    const r = parseBackup(await file.text());
-    if (r.ok) setPending(r.backup);
-    else setError(r.error);
-  };
-
-  const restore = async () => {
-    if (!pending) return;
-    await restoreBackup(pending);
-    const n = pending.sessions.filter((s) => s.status === 'done').length;
-    setPending(null);
-    const k = pending.plans.length;
-    setMsg(`Backup restored: ${n} workout${n === 1 ? '' : 's'} and ${k} plan${k === 1 ? '' : 's'}.`);
-    await reload();
   };
 
   return (
@@ -243,38 +180,9 @@ function BackupCard({ data, reload, onExported, onReminder }: BackupProps) {
         <button type="button" class="btn ghost" onClick={copy}>
           Copy
         </button>
-        <label class="btn ghost file">
-          Import backup…
-          <input type="file" accept=".json,application/json,text/plain" onChange={onFile} />
-        </label>
       </div>
+      <RestoreBackup currentWorkouts={done} currentPlans={data.plans.length} onRestored={reload} />
 
-      {pending && (
-        <div class="confirm" role="alertdialog" aria-label="Replace data with this backup?">
-          <p>
-            <strong>Replace everything on this device with this backup?</strong>
-          </p>
-          <p class="muted">
-            Backup from {pending.exportedAt ? dateTime(pending.exportedAt) : 'an unknown date'}:{' '}
-            {pending.sessions.filter((s) => s.status === 'done').length} workouts
-            , {pending.plans.length} plan{pending.plans.length === 1 ? '' : 's'}. Your current {done} workouts and{' '}
-            {data.plans.length} plan{data.plans.length === 1 ? '' : 's'} will be replaced.
-          </p>
-          <div class="row">
-            <button type="button" class="btn" onClick={restore}>
-              Replace with backup
-            </button>
-            <button type="button" class="btn ghost" onClick={() => setPending(null)}>
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-      {error && (
-        <p class="errors" role="alert">
-          <strong>!</strong> {error}
-        </p>
-      )}
       {msg && (
         <p class="ok" role="status">
           ✓ {msg}

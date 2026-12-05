@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { CalendarExport } from '../components/CalendarExport.tsx';
 import { Confirm } from '../components/Confirm.tsx';
 import { downloadText } from '../lib/backup.ts';
@@ -21,11 +21,25 @@ interface Editing {
   activate: boolean;
 }
 
-export function PlanScreen({ data, reload }: { data: Data; reload: () => Promise<unknown> }) {
+interface Props {
+  data: Data;
+  reload: () => Promise<unknown>;
+  /** Open the editor for a new plan right away (from the welcome screen). */
+  startNew?: boolean;
+  onStarted?: () => void;
+}
+
+export function PlanScreen({ data, reload, startNew = false, onStarted }: Props) {
   const [text, setText] = useState('');
   const [errors, setErrors] = useState<string[]>([]);
   const [msg, setMsg] = useState('');
-  const [editing, setEditing] = useState<Editing | null>(null);
+  const hasDraftNow = data.sessions.some((s) => s.status === 'draft');
+  const [editing, setEditing] = useState<Editing | null>(() =>
+    startNew ? { plan: newPlan(data.settings.unit), isNew: true, activate: !hasDraftNow } : null,
+  );
+  useEffect(() => {
+    if (startNew) onStarted?.();
+  }, []);
   const hasDraft = data.sessions.some((s) => s.status === 'draft');
   const { plan } = data;
   const others = sortPlans(data.plans, plan?.id).filter((p) => p.id !== plan?.id);

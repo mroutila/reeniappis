@@ -253,6 +253,21 @@ summary { cursor: pointer; font-weight: 600; min-height: 32px; }
 .btn.wide { width: 100%; margin-bottom: 12px; }
 .sub { margin: 16px 0 4px; font-size: 1rem; }
 
+/* Welcome + how to use */
+.welcome .lead-text { font-size: 1.05rem; margin: 0 0 14px; }
+.start-buttons { display: grid; gap: 8px; margin-bottom: 16px; }
+.start-buttons .row { margin-top: 0; }
+.start-buttons .row .btn { flex: 1; }
+.card.returning { border: 2px solid var(--hi); }
+.restore { margin-top: 8px; }
+.howto { margin: 8px 0 0; padding-left: 1.3rem; display: grid; gap: 10px; }
+.howto li { padding-left: 2px; }
+
+/* Install steps */
+.card.install-first { border: 2px solid var(--hi); }
+.platform { margin-top: 12px; }
+.platform h4 { margin: 0 0 2px; font-size: 1rem; }
+
 /* Calendar export */
 details.calendar { margin: 10px 0; }
 details.calendar summary { min-height: 44px; display: flex; align-items: center; }

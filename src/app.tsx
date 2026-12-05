@@ -26,6 +26,8 @@ export function App() {
   const [, setSystemTick] = useState(0);
   const [applyUpdate, setApplyUpdate] = useState<(() => void) | null>(null);
   const [backupNote, setBackupNote] = useState('');
+  // Opening the Plans tab straight into the editor (from the welcome screen).
+  const [planIntent, setPlanIntent] = useState<'new' | null>(null);
   const theme: Theme = data?.settings.theme ?? 'system';
 
   useEffect(() => {
@@ -46,9 +48,6 @@ export function App() {
 
   useEffect(() => {
     reload()
-      .then((d) => {
-        if (!d.plan) setTab('plan');
-      })
       .catch((e: unknown) => setLoadError(e instanceof Error ? e.message : String(e)));
     void requestPersist();
     registerServiceWorker((apply) => setApplyUpdate(() => apply));
@@ -134,10 +133,19 @@ export function App() {
       )}
       <main>
         {tab === 'train' && (
-          <Train data={data} onDraft={onDraft} onOverride={onOverride} reload={reload} goPlan={() => setTab('plan')} />
+          <Train
+            data={data}
+            onDraft={onDraft}
+            onOverride={onOverride}
+            reload={reload}
+            goPlan={(intent) => {
+              setPlanIntent(intent ?? null);
+              setTab('plan');
+            }}
+          />
         )}
         {tab === 'history' && <History data={data} reload={reload} />}
-        {tab === 'plan' && <PlanScreen data={data} reload={reload} />}
+        {tab === 'plan' && <PlanScreen data={data} reload={reload} startNew={planIntent === 'new'} onStarted={() => setPlanIntent(null)} />}
         {tab === 'settings' && <SettingsScreen data={data} reload={reload} />}
       </main>
       <nav class="tabs" aria-label="Sections">
