@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Confirm } from '../components/Confirm.tsx';
-import { type Backup, backupFileName, downloadText, makeBackup, parseBackup } from '../lib/backup.ts';
+import { type Backup, backupFileName, backupJson, downloadText, parseBackup, REMINDER_OPTIONS } from '../lib/backup.ts';
 import type { Data } from '../lib/db.ts';
 import { resetAll, restoreBackup, saveSettings } from '../lib/db.ts';
 import { canPromptInstall, isIOS, isStandalone, onInstallChange, promptInstall } from '../lib/pwa.ts';
@@ -74,7 +74,12 @@ export function SettingsScreen({ data, reload }: { data: Data; reload: () => Pro
         </div>
       </article>
 
-      <BackupCard data={data} reload={reload} onExported={(at) => update({ lastBackupAt: at })} />
+      <BackupCard
+        data={data}
+        reload={reload}
+        onExported={(at) => update({ lastBackupAt: at, backupSnoozedUntil: undefined })}
+        onReminder={(days) => update({ backupReminderDays: days })}
+      />
 
       <article class="card">
         <h3>Reset</h3>
@@ -147,9 +152,10 @@ interface BackupProps {
   data: Data;
   reload: () => Promise<unknown>;
   onExported: (at: string) => void | Promise<void>;
+  onReminder: (days: number) => void | Promise<void>;
 }
 
-function BackupCard({ data, reload, onExported }: BackupProps) {
+function BackupCard({ data, reload, onExported, onReminder }: BackupProps) {
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
   const [pending, setPending] = useState<Backup | null>(null);
@@ -162,7 +168,7 @@ function BackupCard({ data, reload, onExported }: BackupProps) {
 
   const backupText = () => {
     const at = new Date();
-    return { at: at.toISOString(), text: JSON.stringify(makeBackup({ ...data, settings: { ...data.settings, lastBackupAt: at.toISOString() } }, at), null, 2) };
+    return { at: at.toISOString(), text: backupJson(data, at) };
   };
 
   const exportFile = async () => {
@@ -216,6 +222,19 @@ function BackupCard({ data, reload, onExported }: BackupProps) {
       <p class="muted">
         Last backup: {data.settings.lastBackupAt ? dateTime(data.settings.lastBackupAt) : 'never'}
       </p>
+      <label class="field inline">
+        <span class="muted">Remind me to back up</span>
+        <select
+          value={String(data.settings.backupReminderDays ?? 7)}
+          onChange={(e) => onReminder(Number(e.currentTarget.value))}
+        >
+          {REMINDER_OPTIONS.map((o) => (
+            <option key={o.days} value={String(o.days)}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </label>
       <div class="row">
         <button type="button" class="btn" onClick={exportFile}>
           Export backup

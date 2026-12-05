@@ -109,6 +109,9 @@ export function parseBackup(text: string): BackupResult {
     progressionMode: s.progressionMode === 'all' ? 'all' : 'any',
     theme: s.theme === 'light' || s.theme === 'dark' ? s.theme : 'system',
     ...(typeof s.lastBackupAt === 'string' ? { lastBackupAt: s.lastBackupAt } : {}),
+    ...(typeof s.backupReminderDays === 'number' && REMINDER_OPTIONS.some((o) => o.days === s.backupReminderDays)
+      ? { backupReminderDays: s.backupReminderDays }
+      : {}),
   };
   // Format 1 has no exercise ids: upgrade it. Format 2 passes through unchanged.
   const plan = (v.plan as Plan | null) ?? null;
@@ -130,6 +133,54 @@ export function parseBackup(text: string): BackupResult {
 }
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
+
+const DAY = 864e5;
+export const DEFAULT_REMINDER_DAYS = 7;
+export const SNOOZE_DAYS = 3;
+export const REMINDER_OPTIONS: { days: number; label: string }[] = [
+  { days: 7, label: 'Every week' },
+  { days: 14, label: 'Every 2 weeks' },
+  { days: 30, label: 'Every month' },
+  { days: 0, label: 'Never' },
+];
+
+export type BackupDue = { due: false } | { due: true; message: string };
+
+/**
+ * Should the app suggest a backup? Only when there's something new to lose: workouts logged
+ * since the last backup (or ever, if there's none), and the reminder interval has passed.
+ * Never-backed-up users are reminded after 3 workouts or once the first is a full interval old.
+ */
+export function backupDue(settings: Settings, sessions: Session[], now: Date = new Date()): BackupDue {
+  const days = settings.backupReminderDays ?? DEFAULT_REMINDER_DAYS;
+  if (days <= 0) return { due: false };
+  if (settings.backupSnoozedUntil && now.getTime() < Date.parse(settings.backupSnoozedUntil)) return { due: false };
+  const done = sessions.filter((s) => s.status === 'done');
+  if (done.length === 0) return { due: false };
+  const plural = (n: number) => `${n} workout${n === 1 ? '' : 's'}`;
+
+  const last = settings.lastBackupAt;
+  if (!last) {
+    const first = Math.min(...done.map((s) => Date.parse(s.date)));
+    if (done.length >= 3 || now.getTime() - first >= days * DAY) {
+      return { due: true, message: `Your ${plural(done.length)} are only stored on this device. Save a backup copy.` };
+    }
+    return { due: false };
+  }
+  const since = done.filter((s) => s.date > last).length;
+  const age = Math.floor((now.getTime() - Date.parse(last)) / DAY);
+  if (since === 0 || age < days) return { due: false };
+  return { due: true, message: `Last backup was ${age} days ago, and you've logged ${plural(since)} since.` };
+}
+
+/** The backup file's contents, stamped with the time it's made. */
+export function backupJson(
+  data: { plan: Plan | null; sessions: Session[]; overrides: Override[]; settings: Settings },
+  now: Date = new Date(),
+): string {
+  const at = now.toISOString();
+  return JSON.stringify(makeBackup({ ...data, settings: { ...data.settings, lastBackupAt: at } }, now), null, 2);
+}
 
 /** "reeniappi-backup-2026-12-05.json", using the local date. */
 export function backupFileName(now: Date = new Date()): string {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backupFileName, makeBackup, parseBackup } from './backup.ts';
+import { backupDue, backupFileName, backupJson, makeBackup, parseBackup } from './backup.ts';
 import type { Plan, Session, Settings } from './types.ts';
 
 const plan: Plan = {
@@ -71,5 +71,45 @@ describe('backup', () => {
 
   it('names the file with the local date', () => {
     expect(backupFileName(new Date(2026, 11, 5, 9, 0))).toBe('reeniappi-backup-2026-12-05.json');
+  });
+});
+
+describe('backup reminder', () => {
+  const day = (d: number, h = 12) => new Date(2026, 11, d, h).toISOString();
+  const workout = (date: string): Session => ({ id: date, date, workoutName: 'A', status: 'done', entries: [] });
+  const base: Settings = { id: 'settings', unit: 'kg', progressionMode: 'any' };
+  const now = new Date(2026, 11, 20, 12);
+
+  it('stays quiet with nothing logged', () => {
+    expect(backupDue(base, [], now).due).toBe(false);
+  });
+
+  it('reminds a never-backed-up user after 3 workouts or a week', () => {
+    expect(backupDue(base, [workout(day(19)), workout(day(19, 18))], now).due).toBe(false);
+    expect(backupDue(base, [workout(day(18)), workout(day(19)), workout(day(19, 18))], now).due).toBe(true);
+    expect(backupDue(base, [workout(day(12))], now).due).toBe(true);
+  });
+
+  it('reminds when the last backup is older than the interval and there is something new', () => {
+    const s = { ...base, lastBackupAt: day(10) };
+    const r = backupDue(s, [workout(day(5)), workout(day(15)), workout(day(18))], now);
+    expect(r.due).toBe(true);
+    if (r.due) expect(r.message).toBe("Last backup was 10 days ago, and you've logged 2 workouts since.");
+    expect(backupDue(s, [workout(day(5))], now).due).toBe(false);
+    expect(backupDue({ ...s, lastBackupAt: day(16) }, [workout(day(18))], now).due).toBe(false);
+  });
+
+  it('respects the chosen interval, "never" and "later"', () => {
+    const s = { ...base, lastBackupAt: day(10) };
+    const sessions = [workout(day(15))];
+    expect(backupDue({ ...s, backupReminderDays: 14 }, sessions, now).due).toBe(false);
+    expect(backupDue({ ...s, backupReminderDays: 0 }, sessions, now).due).toBe(false);
+    expect(backupDue({ ...s, backupSnoozedUntil: day(21) }, sessions, now).due).toBe(false);
+    expect(backupDue({ ...s, backupSnoozedUntil: day(19) }, sessions, now).due).toBe(true);
+  });
+
+  it('stamps the backup with its own time', () => {
+    const text = backupJson({ plan: null, sessions: [], overrides: [], settings: base }, now);
+    expect(JSON.parse(text).settings.lastBackupAt).toBe(now.toISOString());
   });
 });

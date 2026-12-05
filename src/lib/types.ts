@@ -85,4 +85,8 @@ export interface Settings {
   theme?: Theme;
   /** When the last backup was exported (ISO). */
   lastBackupAt?: string;
+  /** Remind to back up after this many days; 0 = never. Default 7. */
+  backupReminderDays?: number;
+  /** "Later" on the reminder hides it until this time (ISO). */
+  backupSnoozedUntil?: string;
 }

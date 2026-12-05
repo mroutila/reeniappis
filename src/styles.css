@@ -253,6 +253,13 @@ summary { cursor: pointer; font-weight: 600; min-height: 32px; }
 .btn.wide { width: 100%; margin-bottom: 12px; }
 .sub { margin: 16px 0 4px; font-size: 1rem; }
 
+/* Backup reminder */
+.reminder { background: var(--card); border: 2px solid var(--hi); border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; }
+.reminder p { margin: 0 0 4px; }
+.ok.dismiss { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; padding-right: 6px; }
+.ok.dismiss .icon-btn { border-color: transparent; color: var(--on-ok); flex: none; }
+.field.inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+
 /* Update banner */
 .update { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--hi); color: var(--on-hi); border-radius: 12px; padding: 8px 8px 8px 14px; margin-bottom: 12px; font-weight: 600; }
 .update .btn { min-height: 40px; }

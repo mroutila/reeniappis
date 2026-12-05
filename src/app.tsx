@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
+import { BackupReminder } from './components/BackupReminder.tsx';
+import { backupDue, backupFileName, backupJson, downloadText, SNOOZE_DAYS } from './lib/backup.ts';
 import type { Data } from './lib/db.ts';
 import { loadAll, requestPersist, saveOverride, saveSession, saveSettings } from './lib/db.ts';
 import { registerServiceWorker } from './lib/pwa.ts';
 import { applyTheme, effectiveTheme, onSystemThemeChange } from './lib/theme.ts';
-import type { Override, Session, Theme } from './lib/types.ts';
+import type { Override, Session, Settings, Theme } from './lib/types.ts';
 import { History } from './screens/History.tsx';
 import { PlanScreen } from './screens/PlanScreen.tsx';
 import { SettingsScreen } from './screens/SettingsScreen.tsx';
@@ -23,6 +25,7 @@ export function App() {
   const [loadError, setLoadError] = useState('');
   const [, setSystemTick] = useState(0);
   const [applyUpdate, setApplyUpdate] = useState<(() => void) | null>(null);
+  const [backupNote, setBackupNote] = useState('');
   const theme: Theme = data?.settings.theme ?? 'system';
 
   useEffect(() => {
@@ -65,12 +68,29 @@ export function App() {
     setData((d) => d && { ...d, sessions: [...d.sessions.filter((x) => x.id !== s.id), s] });
     void saveSession(s);
   };
-  const setTheme = (t: Theme) => {
-    applyTheme(t);
-    const settings = { ...data.settings, theme: t };
+  const updateSettings = (patch: Partial<Settings>) => {
+    const settings: Settings = { ...data.settings, ...patch };
     setData((d) => d && { ...d, settings });
     void saveSettings(settings);
   };
+  const setTheme = (t: Theme) => {
+    applyTheme(t);
+    updateSettings({ theme: t });
+  };
+
+  const hasDraft = data.sessions.some((s) => s.status === 'draft');
+  const reminder = backupDue(data.settings, data.sessions);
+  const backUpNow = () => {
+    const now = new Date();
+    downloadText(backupJson(data, now), backupFileName(now));
+    const { backupSnoozedUntil: _snooze, ...rest } = data.settings;
+    const settings: Settings = { ...rest, lastBackupAt: now.toISOString() };
+    setData((d) => d && { ...d, settings });
+    void saveSettings(settings);
+    setBackupNote(`Saved ${backupFileName(now)}. Keep it somewhere safe, e.g. cloud storage or email it to yourself.`);
+  };
+  const backUpLater = () =>
+    updateSettings({ backupSnoozedUntil: new Date(Date.now() + SNOOZE_DAYS * 864e5).toISOString() });
   const isDark = effectiveTheme(theme) === 'dark';
 
   const onOverride = (o: Override) => {
@@ -93,6 +113,17 @@ export function App() {
           {isDark ? <SunIcon /> : <MoonIcon />}
         </button>
       </header>
+      {reminder.due && !hasDraft && tab !== 'settings' && (
+        <BackupReminder message={reminder.message} onBackup={backUpNow} onLater={backUpLater} />
+      )}
+      {backupNote && (
+        <p class="ok dismiss" role="status">
+          <span>✓ {backupNote}</span>
+          <button type="button" class="icon-btn" aria-label="Dismiss" onClick={() => setBackupNote('')}>
+            ×
+          </button>
+        </p>
+      )}
       {applyUpdate && (
         <div class="update" role="status">
           <span>A new version is ready.</span>
