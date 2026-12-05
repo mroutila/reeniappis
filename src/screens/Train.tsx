@@ -32,7 +32,7 @@ export function Train({ data, onDraft, onOverride, reload, goPlan }: Props) {
   }
 
   const suggest = (ex: Exercise) =>
-    nextWeight(ex, sessions, overrides.find((o) => o.exercise === ex.name), settings.progressionMode, settings.unit);
+    nextWeight(ex, sessions, overrides.find((o) => o.exercise === ex.id), settings.progressionMode, settings.unit);
 
   const draft = sessions.find((s) => s.status === 'draft');
   if (draft) {
@@ -43,7 +43,7 @@ export function Train({ data, onDraft, onOverride, reload, goPlan }: Props) {
     <section>
       <h2 class="h">Choose today's workout</h2>
       {plan.workouts.map((w) => (
-        <article class="card" key={w.name}>
+        <article class="card" key={w.id}>
           <div class="card-head">
             <h3>{w.name}</h3>
             <button
@@ -55,10 +55,10 @@ export function Train({ data, onDraft, onOverride, reload, goPlan }: Props) {
             </button>
           </div>
           <ul class="preview">
-            {w.exercises.map((ex) => {
+            {w.exercises.map((ex, i) => {
               const s = suggest(ex);
               return (
-                <li key={ex.name}>
+                <li key={`${i}-${ex.id}`}>
                   <span>{ex.name}</span>
                   <span class="nowrap">
                     <Badge s={s} unit={settings.unit} />
@@ -124,7 +124,8 @@ function Logger({ draft, plan, suggest, unit, onDraft, onOverride, reload }: Log
       </div>
 
       {draft.entries.map((entry, ei) => {
-        const ex = workout?.exercises.find((x) => x.name === entry.exercise);
+        const ex =
+          workout?.exercises.find((x) => x.id === entry.exerciseId) ?? workout?.exercises.find((x) => x.name === entry.exercise);
         return (
           <ExerciseCard
             key={`${ei}-${entry.exercise}`}
@@ -135,7 +136,7 @@ function Logger({ draft, plan, suggest, unit, onDraft, onOverride, reload }: Log
             onSet={(si, patch) => setSet(ei, si, patch)}
             onAddSet={() => onDraft(addSet(draft, ei))}
             onOverride={(weight) => {
-              onOverride({ exercise: entry.exercise, weight, setAt: new Date().toISOString() });
+              onOverride({ exercise: entry.exerciseId ?? entry.exercise, weight, setAt: new Date().toISOString() });
               onDraft(applyWeightToOpenSets(draft, ei, weight));
             }}
           />

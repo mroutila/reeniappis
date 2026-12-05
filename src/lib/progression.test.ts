@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { nextWeight } from './progression.ts';
 import type { Exercise, Override, Session, SetLog } from './types.ts';
 
-const bench: Exercise = { name: 'Bench press', sets: 3, repMin: 8, repMax: 10, increment: 2.5, start: 40 };
-const pullups: Exercise = { name: 'Pull-ups', sets: 3, repMin: 5, repMax: 8, increment: 0, start: 0 };
+const bench: Exercise = { id: 'bench', name: 'Bench press', sets: 3, repMin: 8, repMax: 10, increment: 2.5, start: 40 };
+const pullups: Exercise = { id: 'pullups', name: 'Pull-ups', sets: 3, repMin: 5, repMax: 8, increment: 0, start: 0 };
 
 const set = (weight: number, reps: number | null, done = true): SetLog => ({ weight, reps, done });
 let n = 0;
@@ -94,7 +94,7 @@ describe('nextWeight', () => {
 
   it('an override applies once, then normal progression resumes', () => {
     const before = [session('2026-12-01T10:00:00Z', [set(60, 10)])];
-    const override: Override = { exercise: 'Bench press', weight: 55, setAt: '2026-12-02T09:00:00Z' };
+    const override: Override = { exercise: 'bench', weight: 55, setAt: '2026-12-02T09:00:00Z' };
     const s = nextWeight(bench, before, override);
     expect(s.weight).toBe(55);
     expect(s.source).toBe('override');
@@ -107,13 +107,23 @@ describe('nextWeight', () => {
   });
 
   it('an override applies before any history exists', () => {
-    const override: Override = { exercise: 'Bench press', weight: 50, setAt: '2026-12-02T09:00:00Z' };
+    const override: Override = { exercise: 'bench', weight: 50, setAt: '2026-12-02T09:00:00Z' };
     expect(nextWeight(bench, [], override).weight).toBe(50);
   });
 
   it('adds increments without float drift', () => {
     const ex: Exercise = { ...bench, increment: 0.2 };
     expect(nextWeight(ex, [session('2026-12-01T10:00:00Z', [set(20.1, 10)])]).weight).toBe(20.3);
+  });
+
+  it('follows the exercise id, so a renamed exercise keeps its history', () => {
+    const logged: Session = {
+      id: 'r1', date: '2026-12-01T10:00:00Z', workoutName: 'Day A', status: 'done',
+      entries: [{ exerciseId: 'bench', exercise: 'Flat bench', sets: [set(60, 10)] }],
+    };
+    expect(nextWeight(bench, [logged]).weight).toBe(62.5);
+    const other: Session = { ...logged, entries: [{ exerciseId: 'other', exercise: 'Bench press', sets: [set(60, 10)] }] };
+    expect(nextWeight(bench, [other]).weight).toBe(40);
   });
 
   it('uses the given unit in the reason', () => {

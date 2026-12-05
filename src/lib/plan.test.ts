@@ -37,9 +37,27 @@ describe('parsePlan', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.plan.unit).toBe('kg');
-    expect(r.plan.workouts[0].exercises[1]).toEqual({
-      name: 'Leg press', sets: 3, repMin: 10, repMax: 12, increment: 5, start: 80,
-    });
+    const { id, ...rest } = r.plan.workouts[0].exercises[1];
+    expect(typeof id).toBe('string');
+    expect(rest).toEqual({ name: 'Leg press', sets: 3, repMin: 10, repMax: 12, increment: 5, start: 80 });
+  });
+
+  it('gives the same exercise in two workouts one id, and reuses known ids', () => {
+    const twoDays = {
+      name: 'T',
+      workouts: [
+        { name: 'A', exercises: [{ name: 'Leg press', sets: 3, reps: [10, 12], increment: 5, start: 80 }] },
+        { name: 'B', exercises: [{ name: 'leg press', sets: 3, reps: [10, 12], increment: 5, start: 80 }] },
+      ],
+    };
+    const r = parsePlan(twoDays, new Date(), new Map([['leg press', 'known-leg']]));
+    if (!r.ok) throw new Error('expected ok');
+    expect(r.plan.workouts[0].exercises[0].id).toBe('known-leg');
+    expect(r.plan.workouts[1].exercises[0].id).toBe('known-leg');
+    const fromFile = parsePlan({ name: 'T', workouts: [{ id: 'w1', name: 'A', exercises: [{ id: 'x1', name: 'Row', sets: 3, reps: [8, 10], increment: 2, start: 20 }] }] });
+    if (!fromFile.ok) throw new Error('expected ok');
+    expect(fromFile.plan.workouts[0].id).toBe('w1');
+    expect(fromFile.plan.workouts[0].exercises[0].id).toBe('x1');
   });
 
   it('parses the sample plan', () => {

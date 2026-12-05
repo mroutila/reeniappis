@@ -1,0 +1,358 @@
+import { useState } from 'preact/hooks';
+import { Confirm } from '../components/Confirm.tsx';
+import { NumInput } from '../components/NumInput.tsx';
+import {
+  addExercise, addWorkout, type ExerciseFields, type KnownExercise, linkFreshExercises, moveExercise, moveWorkout,
+  removeExercise, removeWorkout, renameExercise, renamePlan, renameWorkout, setPlanUnit, updateExercise, validatePlan,
+} from '../lib/planEdit.ts';
+import type { Exercise, Plan, Unit, Workout } from '../lib/types.ts';
+import { fmt } from '../lib/util.ts';
+
+interface Props {
+  initial: Plan;
+  isNew: boolean;
+  /** Exercises from workout history (lower-cased name → id), for suggestions and history linking. */
+  history: Map<string, KnownExercise>;
+  onSave: (plan: Plan) => Promise<void>;
+  onCancel: () => void;
+}
+
+const slotKey = (wid: string, index: number) => `${wid}:${index}`;
+
+export function PlanEditor({ initial, isNew, history, onSave, onCancel }: Props) {
+  const [plan, setPlan] = useState<Plan>(initial);
+  // Ids of exercises added in this session: they may still join an existing exercise's history by name.
+  const [fresh, setFresh] = useState<Set<string>>(new Set());
+  const [open, setOpen] = useState<string | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const dirty = plan !== initial;
+  const unit = plan.unit;
+
+  const suggestions = [
+    ...new Set([...history.values()].map((k) => k.name).concat(plan.workouts.flatMap((w) => w.exercises.map((x) => x.name)))),
+  ]
+    .filter((n) => n.trim())
+    .sort((a, b) => a.localeCompare(b));
+
+  /** Close the open exercise form; a new exercise named like an existing one joins its history. */
+  const closeForm = () => {
+    setPlan((p) => linkFreshExercises(p, fresh, history));
+    setOpen(null);
+  };
+
+  const change = (f: (p: Plan) => Plan) => {
+    setPlan(f);
+    setErrors([]);
+  };
+
+  const add = (wid: string) => {
+    const r = addExercise(linkFreshExercises(plan, fresh, history), wid);
+    const ex = r.plan.workouts.find((w) => w.id === wid)?.exercises[r.index];
+    setPlan(r.plan);
+    if (ex) setFresh((s) => new Set(s).add(ex.id));
+    setOpen(slotKey(wid, r.index));
+    setErrors([]);
+  };
+
+  const save = async () => {
+    const linked = linkFreshExercises(plan, fresh, history);
+    const problems = validatePlan(linked);
+    setPlan(linked);
+    setOpen(null);
+    if (problems.length > 0) {
+      setErrors(problems);
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSave(linked);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section>
+      <h2 class="h">{isNew ? 'New plan' : 'Edit plan'}</h2>
+      <datalist id="exercise-names">
+        {suggestions.map((n) => (
+          <option key={n} value={n} />
+        ))}
+      </datalist>
+
+      <article class="card">
+        <label class="field">
+          <span class="muted">Plan name</span>
+          <input type="text" value={plan.name} onInput={(e) => change((p) => renamePlan(p, e.currentTarget.value))} />
+        </label>
+        <label class="field">
+          <span class="muted">Weight unit</span>
+          <select value={plan.unit} onChange={(e) => change((p) => setPlanUnit(p, e.currentTarget.value as Unit))}>
+            <option value="kg">kg</option>
+            <option value="lb">lb</option>
+          </select>
+        </label>
+      </article>
+
+      {plan.workouts.map((w, wi) => (
+        <WorkoutCard
+          key={w.id}
+          workout={w}
+          first={wi === 0}
+          last={wi === plan.workouts.length - 1}
+          unit={unit}
+          openIndex={open?.startsWith(`${w.id}:`) ? Number(open.slice(w.id.length + 1)) : null}
+          fresh={fresh}
+          history={history}
+          plan={plan}
+          onRename={(name) => change((p) => renameWorkout(p, w.id, name))}
+          onMove={(dir) => {
+            closeForm();
+            change((p) => moveWorkout(p, w.id, dir));
+          }}
+          onRemove={() => {
+            setOpen(null);
+            change((p) => removeWorkout(p, w.id));
+          }}
+          onOpen={(i) => {
+            closeForm();
+            setOpen(slotKey(w.id, i));
+          }}
+          onClose={closeForm}
+          onAdd={() => add(w.id)}
+          onMoveExercise={(i, dir) => {
+            closeForm();
+            change((p) => moveExercise(p, w.id, i, dir));
+          }}
+          onRemoveExercise={(i) => {
+            setOpen(null);
+            change((p) => removeExercise(p, w.id, i));
+          }}
+          onRenameExercise={(i, name, everywhere) => change((p) => renameExercise(p, w.id, i, name, everywhere))}
+          onUpdateExercise={(i, patch) => change((p) => updateExercise(p, w.id, i, patch))}
+        />
+      ))}
+
+      <button
+        type="button"
+        class="btn ghost wide"
+        onClick={() => {
+          closeForm();
+          change((p) => addWorkout(p).plan);
+        }}
+      >
+        + Add workout
+      </button>
+
+      {errors.length > 0 && (
+        <div class="errors" role="alert">
+          <p>
+            <strong>! The plan can't be saved yet:</strong>
+          </p>
+          <ul>
+            {errors.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div class="finish">
+        <button type="button" class="btn big" disabled={saving} onClick={save}>
+          {isNew ? 'Save and use this plan' : 'Save plan'}
+        </button>
+        {isNew && <p class="muted center">Saving replaces your current plan. Your workout history is kept.</p>}
+        {dirty ? (
+          <Confirm label="Discard changes" question="Discard your changes to this plan?" confirmLabel="Discard" onConfirm={onCancel} />
+        ) : (
+          <button type="button" class="btn ghost" onClick={onCancel}>
+            Cancel
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+interface WorkoutCardProps {
+  workout: Workout;
+  first: boolean;
+  last: boolean;
+  unit: Unit;
+  openIndex: number | null;
+  fresh: Set<string>;
+  history: Map<string, KnownExercise>;
+  plan: Plan;
+  onRename: (name: string) => void;
+  onMove: (dir: -1 | 1) => void;
+  onRemove: () => void;
+  onOpen: (index: number) => void;
+  onClose: () => void;
+  onAdd: () => void;
+  onMoveExercise: (index: number, dir: -1 | 1) => void;
+  onRemoveExercise: (index: number) => void;
+  onRenameExercise: (index: number, name: string, everywhere: boolean) => void;
+  onUpdateExercise: (index: number, patch: ExerciseFields) => void;
+}
+
+function WorkoutCard(props: WorkoutCardProps) {
+  const { workout: w, first, last, unit, openIndex, fresh } = props;
+  const label = w.name.trim() || 'this workout';
+  return (
+    <article class="card">
+      <div class="card-head">
+        <input
+          class="title-in"
+          type="text"
+          aria-label="Workout name"
+          value={w.name}
+          onInput={(e) => props.onRename(e.currentTarget.value)}
+        />
+        <div class="icon-row">
+          <button type="button" class="icon-btn" disabled={first} aria-label={`Move ${label} up`} onClick={() => props.onMove(-1)}>
+            ↑
+          </button>
+          <button type="button" class="icon-btn" disabled={last} aria-label={`Move ${label} down`} onClick={() => props.onMove(1)}>
+            ↓
+          </button>
+        </div>
+      </div>
+
+      {w.exercises.length === 0 && <p class="muted">No exercises yet.</p>}
+      <ul class="ex-list">
+        {w.exercises.map((x, i) =>
+          openIndex === i ? (
+            <ExerciseForm
+              key={`${i}-${x.id}`}
+              ex={x}
+              unit={unit}
+              isFresh={fresh.has(x.id)}
+              match={matchFor(x, props.plan, props.history, fresh)}
+              onRename={(name) => props.onRenameExercise(i, name, !fresh.has(x.id))}
+              onUpdate={(patch) => props.onUpdateExercise(i, patch)}
+              onDone={props.onClose}
+              onRemove={() => props.onRemoveExercise(i)}
+            />
+          ) : (
+            <li class="ex-row" key={`${i}-${x.id}`}>
+              <button type="button" class="ex-main" onClick={() => props.onOpen(i)} aria-label={`Edit ${x.name || 'unnamed exercise'}`}>
+                <strong>{x.name.trim() || 'Unnamed exercise'}</strong>
+                <span class="muted">
+                  {x.sets} × {x.repMin}–{x.repMax} · {x.increment > 0 ? `+${fmt(x.increment)} ${unit} per step` : 'no automatic increase'} ·
+                  start {fmt(x.start)} {unit}
+                </span>
+              </button>
+              <div class="icon-row">
+                <button type="button" class="icon-btn" disabled={i === 0} aria-label={`Move ${x.name || 'exercise'} up`} onClick={() => props.onMoveExercise(i, -1)}>
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  disabled={i === w.exercises.length - 1}
+                  aria-label={`Move ${x.name || 'exercise'} down`}
+                  onClick={() => props.onMoveExercise(i, 1)}
+                >
+                  ↓
+                </button>
+              </div>
+            </li>
+          ),
+        )}
+      </ul>
+      <div class="row spread">
+        <button type="button" class="link" onClick={props.onAdd}>
+          + Add exercise
+        </button>
+        <Confirm label="Remove workout" question={`Remove ${label} and its exercises from the plan?`} confirmLabel="Remove" onConfirm={props.onRemove} />
+      </div>
+    </article>
+  );
+}
+
+/** For a newly added exercise: the existing exercise its name matches, if any. */
+function matchFor(x: Exercise, plan: Plan, history: Map<string, KnownExercise>, fresh: Set<string>): string | null {
+  if (!fresh.has(x.id) || !x.name.trim()) return null;
+  const k = x.name.trim().toLowerCase();
+  for (const w of plan.workouts) for (const y of w.exercises) if (!fresh.has(y.id) && y.name.trim().toLowerCase() === k) return y.name;
+  return history.get(k)?.name ?? null;
+}
+
+interface FormProps {
+  ex: Exercise;
+  unit: Unit;
+  isFresh: boolean;
+  match: string | null;
+  onRename: (name: string) => void;
+  onUpdate: (patch: ExerciseFields) => void;
+  onDone: () => void;
+  onRemove: () => void;
+}
+
+function ExerciseForm({ ex, unit, isFresh, match, onRename, onUpdate, onDone, onRemove }: FormProps) {
+  const name = ex.name.trim() || 'exercise';
+  const num = (field: keyof ExerciseFields, label: string, integer = false) => (
+    <NumInput
+      value={ex[field]}
+      integer={integer}
+      label={`${name}: ${label}`}
+      onCommit={(v) => {
+        if (v != null) onUpdate({ [field]: v });
+      }}
+    />
+  );
+  return (
+    <li class="ex-form">
+      <label class="field">
+        <span class="muted">Exercise</span>
+        <input
+          type="text"
+          list="exercise-names"
+          autoComplete="off"
+          placeholder="e.g. Goblet squat"
+          value={ex.name}
+          onInput={(e) => onRename(e.currentTarget.value)}
+        />
+      </label>
+      <p class="muted hint">
+        {isFresh
+          ? match
+            ? `Matches "${match}": its history and suggestions carry on.`
+            : 'Pick a name from the suggestions to continue an exercise you already have.'
+          : 'Renaming keeps this exercise’s history, in every workout it appears in.'}
+      </p>
+      <div class="form-grid">
+        <label>
+          <span class="muted">Sets</span>
+          {num('sets', 'Sets', true)}
+        </label>
+        <label>
+          <span class="muted">Reps from</span>
+          {num('repMin', 'Reps from', true)}
+        </label>
+        <label>
+          <span class="muted">to</span>
+          {num('repMax', 'Reps to', true)}
+        </label>
+        <label>
+          <span class="muted">Increase ({unit})</span>
+          {num('increment', 'Increase')}
+        </label>
+        <label>
+          <span class="muted">Start ({unit})</span>
+          {num('start', 'Start weight')}
+        </label>
+      </div>
+      <p class="muted hint">The weight goes up by the increase when a set at the top weight reaches the top of the range. Use 0 for bodyweight or timed moves.</p>
+      <div class="row spread">
+        <button type="button" class="btn" onClick={onDone}>
+          Done
+        </button>
+        <button type="button" class="btn ghost" onClick={onRemove}>
+          Remove exercise
+        </button>
+      </div>
+    </li>
+  );
+}

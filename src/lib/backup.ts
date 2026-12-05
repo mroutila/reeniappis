@@ -1,9 +1,11 @@
+import { migrateToV2 } from './migrate.ts';
 import type { Override, Plan, Session, Settings } from './types.ts';
 
 /** Everything the app stores, in one file. Version bumps when the shape changes. */
 export interface Backup {
   app: 'reeniappi';
-  version: 1;
+  /** 1 = before exercise ids (upgraded on import), 2 = current. */
+  version: 2;
   exportedAt: string;
   plan: Plan | null;
   sessions: Session[];
@@ -19,7 +21,7 @@ export function makeBackup(
 ): Backup {
   return {
     app: 'reeniappi',
-    version: 1,
+    version: 2,
     exportedAt: now.toISOString(),
     plan: data.plan,
     sessions: data.sessions,
@@ -85,7 +87,9 @@ export function parseBackup(text: string): BackupResult {
   if (!isObj(v) || v.app !== 'reeniappi') {
     return { ok: false, error: "This isn't a Reeniäppi backup. To load a training plan, use the Plan tab." };
   }
-  if (v.version !== 1) return { ok: false, error: `This backup is from a newer version of the app (format ${String(v.version)}).` };
+  if (v.version !== 1 && v.version !== 2) {
+    return { ok: false, error: `This backup is from a newer version of the app (format ${String(v.version)}).` };
+  }
   if (v.plan !== null && !validPlan(v.plan)) return { ok: false, error: 'The plan in this backup is damaged.' };
   if (!Array.isArray(v.sessions) || !v.sessions.every(validSession)) return { ok: false, error: 'The workouts in this backup are damaged.' };
   const overrides = Array.isArray(v.overrides)
@@ -99,15 +103,18 @@ export function parseBackup(text: string): BackupResult {
     theme: s.theme === 'light' || s.theme === 'dark' ? s.theme : 'system',
     ...(typeof s.lastBackupAt === 'string' ? { lastBackupAt: s.lastBackupAt } : {}),
   };
+  // Format 1 has no exercise ids: upgrade it. Format 2 passes through unchanged.
+  const plan = (v.plan as Plan | null) ?? null;
+  const m = migrateToV2({ plans: plan ? [plan] : [], sessions: v.sessions as Session[], overrides });
   return {
     ok: true,
     backup: {
       app: 'reeniappi',
-      version: 1,
+      version: 2,
       exportedAt: typeof v.exportedAt === 'string' ? v.exportedAt : '',
-      plan: (v.plan as Plan | null) ?? null,
-      sessions: v.sessions as Session[],
-      overrides,
+      plan: m.plans[0] ?? null,
+      sessions: m.sessions,
+      overrides: m.overrides,
       settings,
     },
   };

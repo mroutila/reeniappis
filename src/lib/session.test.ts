@@ -3,8 +3,9 @@ import { addSet, applyWeightToOpenSets, startSession } from './session.ts';
 import type { Session, Workout } from './types.ts';
 
 const workout: Workout = {
+  id: 'wa',
   name: 'Day A',
-  exercises: [{ name: 'Bench press', sets: 3, repMin: 8, repMax: 10, increment: 2.5, start: 40 }],
+  exercises: [{ id: 'bench', name: 'Bench press', sets: 3, repMin: 8, repMax: 10, increment: 2.5, start: 40 }],
 };
 
 const history: Session[] = [{
@@ -19,6 +20,7 @@ describe('session helpers', () => {
   it('pre-fills every set at the suggested weight', () => {
     const s = startSession(workout, history, [], 'any', 'kg', new Date('2026-12-03T10:00:00Z'));
     expect(s.status).toBe('draft');
+    expect(s.entries[0].exerciseId).toBe('bench');
     expect(s.entries[0].sets).toEqual([
       { weight: 62.5, reps: null, done: false },
       { weight: 62.5, reps: null, done: false },

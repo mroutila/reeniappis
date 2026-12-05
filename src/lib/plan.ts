@@ -27,11 +27,17 @@ export function parseReps(v: unknown): [number, number] | null {
   return [a, b];
 }
 
+const optId = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+
 /**
  * Validate and normalise an imported plan. Accepts JSON text or an already-parsed object.
  * All problems are collected so the user can fix them in one go; nothing is saved on error.
+ *
+ * Ids: an `id` in the file is kept. Otherwise exercises with the same name share one id, and a
+ * name found in `known` (lower-cased name → id, from history) reuses that id, so re-importing a
+ * plan keeps its charts.
  */
-export function parsePlan(input: unknown, now: Date = new Date()): ParseResult {
+export function parsePlan(input: unknown, now: Date = new Date(), known: Map<string, string> = new Map()): ParseResult {
   let data: unknown = input;
   if (typeof input === 'string') {
     try {
@@ -55,6 +61,13 @@ export function parsePlan(input: unknown, now: Date = new Date()): ParseResult {
   }
 
   const workouts: Workout[] = [];
+  const idByName = new Map<string, string>();
+  const exerciseId = (name: string, fromFile: string | undefined): string => {
+    const key = name.toLowerCase();
+    const id = fromFile ?? idByName.get(key) ?? known.get(key) ?? uid();
+    if (!idByName.has(key)) idByName.set(key, id);
+    return id;
+  };
   if (!Array.isArray(data.workouts) || data.workouts.length === 0) {
     errors.push('Plan: "workouts" must be a list with at least one workout.');
   } else {
@@ -88,6 +101,7 @@ export function parsePlan(input: unknown, now: Date = new Date()): ParseResult {
         if (!isNum(x.start) || x.start < 0) errors.push(`${at}: "start" must be a number of 0 or more.`);
         if (errors.length === before && range) {
           exercises.push({
+            id: exerciseId(xName, optId(x.id)),
             name: xName,
             sets: x.sets as number,
             repMin: range[0],
@@ -97,7 +111,7 @@ export function parsePlan(input: unknown, now: Date = new Date()): ParseResult {
           });
         }
       });
-      workouts.push({ name: wName, exercises });
+      workouts.push({ id: optId(w.id) ?? uid(), name: wName, exercises });
     });
   }
 
@@ -105,14 +119,16 @@ export function parsePlan(input: unknown, now: Date = new Date()): ParseResult {
   return { ok: true, plan: { id: uid(), name, unit, importedAt: now.toISOString(), workouts } };
 }
 
-/** The plan in the same JSON format the importer accepts (no internal id or import date). */
-export function planToJson(plan: Plan): string {
-  const out = {
+/** The plan as a plain object in the import format (ids kept, so re-importing keeps history links). */
+export function planToObject(plan: Plan) {
+  return {
     name: plan.name,
     unit: plan.unit,
     workouts: plan.workouts.map((w) => ({
+      id: w.id,
       name: w.name,
       exercises: w.exercises.map((x) => ({
+        id: x.id,
         name: x.name,
         sets: x.sets,
         reps: [x.repMin, x.repMax],
@@ -121,7 +137,11 @@ export function planToJson(plan: Plan): string {
       })),
     })),
   };
-  return JSON.stringify(out, null, 2) + '\n';
+}
+
+/** The plan as JSON text in the same format the importer accepts (no internal plan id or import date). */
+export function planToJson(plan: Plan): string {
+  return JSON.stringify(planToObject(plan), null, 2) + '\n';
 }
 
 /** Safe file name from a plan name: "Marathon prep: strength" → "marathon-prep-strength.json". */

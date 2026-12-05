@@ -1,4 +1,4 @@
-import type { Exercise, Override, ProgressionMode, Session, SetLog, Unit } from './types.ts';
+import type { Entry, Exercise, Override, ProgressionMode, Session, SetLog, Unit } from './types.ts';
 import { fmt } from './util.ts';
 
 export interface Suggestion {
@@ -21,12 +21,17 @@ const reps = (s: SetLog): number => s.reps ?? 0;
 /** Avoid float drift such as 20.1 + 0.2 = 20.300000000000001. */
 const add = (a: number, b: number): number => Math.round((a + b) * 1000) / 1000;
 
+/** Does a logged entry belong to this exercise? By id; by name only for legacy entries without an id. */
+export function entryMatches(e: Entry, ex: Pick<Exercise, 'id' | 'name'>): boolean {
+  return e.exerciseId ? e.exerciseId === ex.id : e.exercise === ex.name;
+}
+
 /**
  * Most recent finished session that has at least one completed set of this exercise.
  * Sessions without completed sets for it are skipped, so the previous one is used.
  */
 export function lastCompleted(
-  exercise: string,
+  exercise: Pick<Exercise, 'id' | 'name'>,
   sessions: Session[],
 ): { session: Session; sets: SetLog[] } | undefined {
   const done = sessions
@@ -34,7 +39,7 @@ export function lastCompleted(
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   for (const session of done) {
     const sets = session.entries
-      .filter((e) => e.exercise === exercise)
+      .filter((e) => entryMatches(e, exercise))
       .flatMap((e) => e.sets)
       .filter(isCompleted);
     if (sets.length > 0) return { session, sets };
@@ -59,9 +64,9 @@ export function nextWeight(
   mode: ProgressionMode = 'any',
   unit: Unit = 'kg',
 ): Suggestion {
-  const last = lastCompleted(ex.name, sessions);
+  const last = lastCompleted(ex, sessions);
 
-  if (override && override.exercise === ex.name && (!last || override.setAt > last.session.date)) {
+  if (override && override.exercise === ex.id && (!last || override.setAt > last.session.date)) {
     return { weight: override.weight, reason: 'Set manually for this session', source: 'override', increased: false, amount: 0 };
   }
 

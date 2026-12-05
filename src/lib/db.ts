@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { Backup } from './backup.ts';
+import { migrateToV2 } from './migrate.ts';
 import type { Override, Plan, Session, Settings } from './types.ts';
 
 // Typed with an intersection rather than class fields, so bundlers can't
@@ -12,12 +13,27 @@ export type DB = Dexie & {
 };
 
 export const db = new Dexie('reeniappi') as DB;
-db.version(1).stores({
+const SCHEMA = {
   plans: 'id, importedAt',
   sessions: 'id, date, status',
   overrides: 'exercise',
   settings: 'id',
-});
+};
+db.version(1).stores(SCHEMA);
+// Version 2: stable exercise ids (history follows renames). Same tables; the data gets ids.
+db.version(2)
+  .stores(SCHEMA)
+  .upgrade(async (tx) => {
+    const m = migrateToV2({
+      plans: await tx.table('plans').toArray(),
+      sessions: await tx.table('sessions').toArray(),
+      overrides: await tx.table('overrides').toArray(),
+    });
+    await tx.table('plans').bulkPut(m.plans);
+    await tx.table('sessions').bulkPut(m.sessions);
+    await tx.table('overrides').clear();
+    await tx.table('overrides').bulkPut(m.overrides);
+  });
 
 export const DEFAULT_SETTINGS: Settings = { id: 'settings', unit: 'kg', progressionMode: 'any', theme: 'system' };
 
@@ -59,7 +75,7 @@ export async function finishSession(s: Session): Promise<Session> {
   const done: Session = { ...s, status: 'done', date: new Date().toISOString() };
   await db.transaction('rw', db.sessions, db.overrides, async () => {
     await db.sessions.put(done);
-    await db.overrides.bulkDelete(s.entries.map((e) => e.exercise));
+    await db.overrides.bulkDelete(s.entries.map((e) => e.exerciseId ?? e.exercise));
   });
   return done;
 }

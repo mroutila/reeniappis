@@ -4,17 +4,17 @@ import type { Plan, Session, Settings } from './types.ts';
 
 const plan: Plan = {
   id: 'p1', name: 'Test', unit: 'kg', importedAt: '2026-12-01T00:00:00.000Z',
-  workouts: [{ name: 'Day A', exercises: [{ name: 'Bench press', sets: 3, repMin: 8, repMax: 10, increment: 2.5, start: 40 }] }],
+  workouts: [{ id: 'wa', name: 'Day A', exercises: [{ id: 'bench', name: 'Bench press', sets: 3, repMin: 8, repMax: 10, increment: 2.5, start: 40 }] }],
 };
 const sessions: Session[] = [{
   id: 's1', date: '2026-12-02T10:00:00.000Z', workoutName: 'Day A', status: 'done',
-  entries: [{ exercise: 'Bench press', sets: [{ weight: 40, reps: 10, done: true }, { weight: 40, reps: null, done: false }] }],
+  entries: [{ exerciseId: 'bench', exercise: 'Bench press', sets: [{ weight: 40, reps: 10, done: true }, { weight: 40, reps: null, done: false }] }],
 }];
 const settings: Settings = { id: 'settings', unit: 'kg', progressionMode: 'any', theme: 'dark' };
 
 describe('backup', () => {
   it('round-trips everything', () => {
-    const b = makeBackup({ plan, sessions, overrides: [{ exercise: 'Bench press', weight: 35, setAt: '2026-12-03T00:00:00.000Z' }], settings });
+    const b = makeBackup({ plan, sessions, overrides: [{ exercise: 'bench', weight: 35, setAt: '2026-12-03T00:00:00.000Z' }], settings });
     const r = parseBackup(JSON.stringify(b));
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -44,8 +44,28 @@ describe('backup', () => {
     expect(parseBackup('{').ok).toBe(false);
   });
 
+  it('upgrades a format-1 backup (no exercise ids)', () => {
+    const v1 = {
+      app: 'reeniappi', version: 1, exportedAt: '2026-12-04T00:00:00.000Z',
+      plan: { id: 'p1', name: 'Old', unit: 'kg', importedAt: '2026-12-01T00:00:00.000Z',
+        workouts: [{ name: 'Day A', exercises: [{ name: 'Bench press', sets: 3, repMin: 8, repMax: 10, increment: 2.5, start: 40 }] }] },
+      sessions: [{ id: 's1', date: '2026-12-02T10:00:00.000Z', workoutName: 'Day A', status: 'done',
+        entries: [{ exercise: 'Bench press', sets: [{ weight: 40, reps: 10, done: true }] }] }],
+      overrides: [{ exercise: 'Bench press', weight: 35, setAt: '2026-12-03T00:00:00.000Z' }],
+      settings: { id: 'settings', unit: 'kg', progressionMode: 'any' },
+    };
+    const r = parseBackup(JSON.stringify(v1));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const id = r.backup.plan?.workouts[0].exercises[0].id;
+    expect(typeof id).toBe('string');
+    expect(r.backup.sessions[0].entries[0].exerciseId).toBe(id);
+    expect(r.backup.overrides[0].exercise).toBe(id);
+    expect(r.backup.version).toBe(2);
+  });
+
   it('rejects a newer format version', () => {
-    const r = parseBackup(JSON.stringify({ ...makeBackup({ plan, sessions, overrides: [], settings }), version: 2 }));
+    const r = parseBackup(JSON.stringify({ ...makeBackup({ plan, sessions, overrides: [], settings }), version: 3 }));
     expect(r.ok).toBe(false);
   });
 

@@ -3,6 +3,8 @@ export type ProgressionMode = 'any' | 'all';
 export type Theme = 'system' | 'light' | 'dark';
 
 export interface Exercise {
+  /** Identity of the exercise. History follows it, so renaming keeps the charts. The same exercise in two workouts shares one id. */
+  id: string;
   name: string;
   sets: number;
   repMin: number;
@@ -14,6 +16,7 @@ export interface Exercise {
 }
 
 export interface Workout {
+  id: string;
   name: string;
   exercises: Exercise[];
 }
@@ -33,6 +36,9 @@ export interface SetLog {
 }
 
 export interface Entry {
+  /** Links the entry to Exercise.id. Optional only for data from before ids existed; migration fills it. */
+  exerciseId?: string;
+  /** Exercise name at the time of logging. */
   exercise: string;
   sets: SetLog[];
 }
@@ -47,6 +53,7 @@ export interface Session {
 }
 
 export interface Override {
+  /** The exercise id (an exercise name in data from before ids existed). Kept as `exercise` so the stored key doesn't change. */
   exercise: string;
   weight: number;
   setAt: string;

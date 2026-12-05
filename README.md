@@ -4,7 +4,7 @@ A free, simple gym log. Import your training plan as JSON, log your sets, and th
 
 Runs entirely in the browser. There's no server and no account, and all data stays on your device.
 
-**Status:** milestones M1–M4 from the spec: plan import and export, workout logging, the progression engine with manual override, workout history and progress charts, offline support, home-screen install, and backup export/import. M5 (polish) is next.
+**Status:** M1–M4 from the spec, plus workout-planning step P1: build and edit plans in the app, with stable exercise ids so renaming keeps history. Next: P2 (exercise types and notes).
 
 ## Run it
 
@@ -51,6 +51,7 @@ See `sample-plan.json`, or **Plan → See the plan format** in the app.
 | Field | Meaning |
 | --- | --- |
 | `name` | Plan name (required) |
+| `workouts[].id`, `exercises[].id` | Optional. Kept on import; exported plans include them so history stays linked |
 | `unit` | `"kg"` or `"lb"`, optional, default kg |
 | `workouts[].name` | Workout day name |
 | `exercises[].name` | Exercise name; history follows exercises by name across plan re-imports |
@@ -81,6 +82,8 @@ src/
     session.ts       draft-session helpers
     history.ts       chart series, measures, axis ticks
     backup.ts        backup export/import + validation
+    planEdit.ts      plan editor actions + validation
+    migrate.ts       upgrade of older data to exercise ids
     pwa.ts           service worker, update and install prompts
     db.ts            IndexedDB via Dexie
   screens/      Train, History, Plan, Settings

@@ -45,6 +45,9 @@ function SessionList({ data, reload }: { data: Data; reload: () => Promise<unkno
   const [editing, setEditing] = useState<string | null>(null);
   const unit = data.settings.unit;
   const done = data.sessions.filter((s) => s.status === 'done').sort((a, b) => (a.date < b.date ? 1 : -1));
+  // Show today's name for exercises renamed since they were logged.
+  const currentName = new Map<string, string>();
+  for (const w of data.plan?.workouts ?? []) for (const x of w.exercises) currentName.set(x.id, x.name);
 
   return (
     <div>
@@ -76,7 +79,7 @@ function SessionList({ data, reload }: { data: Data; reload: () => Promise<unkno
                 if (sets.length === 0) return null;
                 return (
                   <li key={i}>
-                    <span>{e.exercise}</span>
+                    <span>{(e.exerciseId && currentName.get(e.exerciseId)) || e.exercise}</span>
                     <span class="num">
                       {sets.map((x) => `${fmt(x.weight)}×${x.reps}`).join(', ')} <span class="muted">{unit}</span>
                     </span>

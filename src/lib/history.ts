@@ -1,5 +1,5 @@
-import { isCompleted } from './progression.ts';
-import type { Plan, Session, SetLog } from './types.ts';
+import { entryMatches, isCompleted } from './progression.ts';
+import type { Exercise, Plan, Session, SetLog } from './types.ts';
 
 /** One finished session of one exercise, reduced to the numbers the charts need. */
 export interface SeriesPoint {
@@ -34,14 +34,14 @@ export function epley(weight: number, reps: number): number {
 const round = (n: number, d = 2): number => Math.round(n * 10 ** d) / 10 ** d;
 
 /** Finished sessions of one exercise, oldest first, with only completed sets counted. */
-export function exerciseSeries(exercise: string, sessions: Session[]): SeriesPoint[] {
+export function exerciseSeries(exercise: Pick<Exercise, 'id' | 'name'>, sessions: Session[]): SeriesPoint[] {
   const done = sessions
     .filter((s) => s.status === 'done')
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const out: SeriesPoint[] = [];
   for (const s of done) {
     const sets = s.entries
-      .filter((e) => e.exercise === exercise)
+      .filter((e) => entryMatches(e, exercise))
       .flatMap((e) => e.sets)
       .filter(isCompleted);
     if (sets.length === 0) continue;
@@ -72,21 +72,41 @@ export function measuresFor(series: SeriesPoint[]): Measure[] {
   return series.length > 0 && series.every((p) => p.topWeight === 0) ? ['reps'] : ['top', 'e1rm', 'volume'];
 }
 
-/** Exercises that have history: plan order first, then any others (e.g. from an older plan) A–Z. */
-export function exerciseNames(sessions: Session[], plan: Plan | null): string[] {
-  const logged = new Set<string>();
+export interface ExerciseRef {
+  id: string;
+  name: string;
+}
+
+/**
+ * Exercises with logged history, as {id, name}. Plan order first (with the plan's current name,
+ * so renames show), then exercises only in history (e.g. from an older plan) A–Z by latest name.
+ */
+export function exerciseList(sessions: Session[], plan: Plan | null): ExerciseRef[] {
+  const latestName = new Map<string, { name: string; date: string }>();
   for (const s of sessions) {
     if (s.status !== 'done') continue;
-    for (const e of s.entries) if (e.sets.some(isCompleted)) logged.add(e.exercise);
-  }
-  const ordered: string[] = [];
-  for (const w of plan?.workouts ?? []) {
-    for (const x of w.exercises) {
-      if (logged.has(x.name) && !ordered.includes(x.name)) ordered.push(x.name);
+    for (const e of s.entries) {
+      if (!e.sets.some(isCompleted)) continue;
+      const id = e.exerciseId ?? e.exercise;
+      const prev = latestName.get(id);
+      if (!prev || s.date > prev.date) latestName.set(id, { name: e.exercise, date: s.date });
     }
   }
-  const rest = [...logged].filter((n) => !ordered.includes(n)).sort((a, b) => a.localeCompare(b));
-  return [...ordered, ...rest];
+  const out: ExerciseRef[] = [];
+  const seen = new Set<string>();
+  for (const w of plan?.workouts ?? []) {
+    for (const x of w.exercises) {
+      if (latestName.has(x.id) && !seen.has(x.id)) {
+        out.push({ id: x.id, name: x.name });
+        seen.add(x.id);
+      }
+    }
+  }
+  const rest = [...latestName.entries()]
+    .filter(([id]) => !seen.has(id))
+    .map(([id, v]) => ({ id, name: v.name }))
+    .sort((x, y) => x.name.localeCompare(y.name));
+  return [...out, ...rest];
 }
 
 /** Round axis ticks (1, 2, 2.5, 5 × 10ⁿ steps) covering [min, max]. Never below 0 for non-negative data. */

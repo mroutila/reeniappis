@@ -3,20 +3,24 @@ import { downloadText } from '../lib/backup.ts';
 import type { Data } from '../lib/db.ts';
 import { savePlan } from '../lib/db.ts';
 import { parsePlan, planFileName, planToJson } from '../lib/plan.ts';
+import { knownExercises, knownIdMap, newPlan } from '../lib/planEdit.ts';
 import { samplePlan } from '../lib/samplePlan.ts';
 import type { Plan } from '../lib/types.ts';
 import { fmt } from '../lib/util.ts';
+import { PlanEditor } from './PlanEditor.tsx';
 
 export function PlanScreen({ data, reload }: { data: Data; reload: () => Promise<unknown> }) {
   const [text, setText] = useState('');
   const [errors, setErrors] = useState<string[]>([]);
   const [msg, setMsg] = useState('');
+  const [editing, setEditing] = useState<{ plan: Plan; isNew: boolean } | null>(null);
   const hasDraft = data.sessions.some((s) => s.status === 'draft');
   const { plan } = data;
 
   const doImport = async (input: unknown) => {
     setMsg('');
-    const r = parsePlan(input);
+    // Names you've logged before keep their ids, so re-importing a plan keeps its charts.
+    const r = parsePlan(input, new Date(), knownIdMap(knownExercises(plan, data.sessions)));
     if (!r.ok) {
       setErrors(r.errors);
       return;
@@ -39,16 +43,88 @@ export function PlanScreen({ data, reload }: { data: Data; reload: () => Promise
     await doImport(content);
   };
 
+  if (editing) {
+    return (
+      <PlanEditor
+        initial={editing.plan}
+        isNew={editing.isNew}
+        history={knownExercises(null, data.sessions)}
+        onCancel={() => setEditing(null)}
+        onSave={async (p) => {
+          await savePlan(editing.isNew ? { ...p, importedAt: new Date().toISOString() } : p);
+          await reload();
+          setEditing(null);
+          setErrors([]);
+          setMsg(editing.isNew ? `Created "${p.name}".` : `Saved "${p.name}".`);
+        }}
+      />
+    );
+  }
+
   return (
     <section>
       <h2 class="h">Plan</h2>
 
-      {hasDraft && (
-        <p class="notice">Finish or discard the workout in progress before importing a new plan.</p>
+      {hasDraft && <p class="notice">Finish or discard the workout in progress before changing the plan.</p>}
+      {msg && (
+        <p class="ok" role="status">
+          ✓ {msg}
+        </p>
+      )}
+      {plan && (
+        <article class="card">
+          <h3>Current plan: {plan.name}</h3>
+          <p class="muted">Imported {new Date(plan.importedAt).toLocaleDateString()}</p>
+          <div class="row">
+            <button type="button" class="btn" disabled={hasDraft} onClick={() => setEditing({ plan, isNew: false })}>
+              Edit plan
+            </button>
+          </div>
+          <ExportPlan plan={plan} />
+          {plan.workouts.map((w) => (
+            <div key={w.name} class="plan-day">
+              <h4>{w.name}</h4>
+              <table class="plan-table">
+                <thead>
+                  <tr>
+                    <th>Exercise</th>
+                    <th class="r">Sets × reps</th>
+                    <th class="r">Start</th>
+                    <th class="r">+ per step</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {w.exercises.map((ex) => (
+                    <tr key={ex.name}>
+                      <td>{ex.name}</td>
+                      <td class="r nowrap">
+                        {ex.sets} × {ex.repMin}–{ex.repMax}
+                      </td>
+                      <td class="r nowrap">
+                        {fmt(ex.start)} {plan.unit}
+                      </td>
+                      <td class="r nowrap">{ex.increment === 0 ? '—' : `${fmt(ex.increment)} ${plan.unit}`}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ))}
+        </article>
       )}
 
       <article class="card">
-        <h3>Import a plan</h3>
+        <h3>{plan ? 'New plan' : 'Get started'}</h3>
+        <p class="muted">Build a plan here, or import one as JSON (for example one written with an AI).</p>
+        <button
+          type="button"
+          class="btn"
+          disabled={hasDraft}
+          onClick={() => setEditing({ plan: newPlan(data.settings.unit), isNew: true })}
+        >
+          Create a plan
+        </button>
+        <h4 class="sub">Import JSON</h4>
         <p class="muted">
           Choose a JSON file, or paste the JSON below. Importing replaces the current plan; your workout history is
           kept.
@@ -84,11 +160,6 @@ export function PlanScreen({ data, reload }: { data: Data; reload: () => Promise
             </ul>
           </div>
         )}
-        {msg && (
-          <p class="ok" role="status">
-            ✓ {msg}
-          </p>
-        )}
         <details>
           <summary>See the plan format</summary>
           <p class="muted">
@@ -100,42 +171,6 @@ export function PlanScreen({ data, reload }: { data: Data; reload: () => Promise
         </details>
       </article>
 
-      {plan && (
-        <article class="card">
-          <h3>Current plan: {plan.name}</h3>
-          <p class="muted">Imported {new Date(plan.importedAt).toLocaleDateString()}</p>
-          <ExportPlan plan={plan} />
-          {plan.workouts.map((w) => (
-            <div key={w.name} class="plan-day">
-              <h4>{w.name}</h4>
-              <table class="plan-table">
-                <thead>
-                  <tr>
-                    <th>Exercise</th>
-                    <th class="r">Sets × reps</th>
-                    <th class="r">Start</th>
-                    <th class="r">+ per step</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {w.exercises.map((ex) => (
-                    <tr key={ex.name}>
-                      <td>{ex.name}</td>
-                      <td class="r nowrap">
-                        {ex.sets} × {ex.repMin}–{ex.repMax}
-                      </td>
-                      <td class="r nowrap">
-                        {fmt(ex.start)} {plan.unit}
-                      </td>
-                      <td class="r nowrap">{ex.increment === 0 ? '—' : `${fmt(ex.increment)} ${plan.unit}`}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ))}
-        </article>
-      )}
     </section>
   );
 }

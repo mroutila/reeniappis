@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { type ChartPoint, LineChart } from '../components/LineChart.tsx';
 import type { Data } from '../lib/db.ts';
-import { exerciseNames, exerciseSeries, MEASURES, type Measure, measuresFor, valueOf } from '../lib/history.ts';
+import { exerciseList, exerciseSeries, MEASURES, type Measure, measuresFor, valueOf } from '../lib/history.ts';
 import { fmt } from '../lib/util.ts';
 
 const num = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
@@ -9,12 +9,12 @@ const shortDate = (t: number | string) => new Date(t).toLocaleDateString([], { d
 const longDate = (t: string) => new Date(t).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
 export function Progress({ data }: { data: Data }) {
-  const names = exerciseNames(data.sessions, data.plan);
-  const [name, setName] = useState('');
+  const exercises = exerciseList(data.sessions, data.plan);
+  const [exId, setExId] = useState('');
   const [measure, setMeasure] = useState<Measure>('top');
   const [selected, setSelected] = useState<string | null>(null);
 
-  if (names.length === 0) {
+  if (exercises.length === 0) {
     return (
       <section class="empty small">
         <h2>No progress to show yet</h2>
@@ -23,7 +23,7 @@ export function Progress({ data }: { data: Data }) {
     );
   }
 
-  const current = names.includes(name) ? name : names[0];
+  const current = exercises.find((x) => x.id === exId) ?? exercises[0];
   const series = exerciseSeries(current, data.sessions);
   const available = measuresFor(series);
   const m = available.includes(measure) ? measure : available[0];
@@ -47,15 +47,15 @@ export function Progress({ data }: { data: Data }) {
         <select
           aria-label="Exercise"
           class="grow"
-          value={current}
+          value={current.id}
           onChange={(e) => {
-            setName(e.currentTarget.value);
+            setExId(e.currentTarget.value);
             setSelected(null);
           }}
         >
-          {names.map((n) => (
-            <option key={n} value={n}>
-              {n}
+          {exercises.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}
             </option>
           ))}
         </select>
@@ -94,7 +94,7 @@ export function Progress({ data }: { data: Data }) {
           onSelect={setSelected}
           formatY={(v) => num.format(v)}
           formatX={shortDate}
-          label={`${meta.label} for ${current}, ${series.length} sessions`}
+          label={`${meta.label} for ${current.name}, ${series.length} sessions`}
         />
         <p class="legend muted">
           <span class="key-dot" aria-hidden="true" /> session <span class="key-diamond" aria-hidden="true" /> weight went up

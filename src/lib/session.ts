@@ -17,8 +17,9 @@ export function startSession(
     workoutName: workout.name,
     status: 'draft',
     entries: workout.exercises.map((ex) => {
-      const s = nextWeight(ex, sessions, overrides.find((o) => o.exercise === ex.name), mode, unit);
+      const s = nextWeight(ex, sessions, overrides.find((o) => o.exercise === ex.id), mode, unit);
       return {
+        exerciseId: ex.id,
         exercise: ex.name,
         sets: Array.from({ length: ex.sets }, () => ({ weight: s.weight, reps: null, done: false })),
       };
