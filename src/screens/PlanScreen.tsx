@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { CalendarExport } from '../components/CalendarExport.tsx';
 import { Confirm } from '../components/Confirm.tsx';
 import { downloadText } from '../lib/backup.ts';
 import type { Data } from '../lib/db.ts';
@@ -123,6 +124,7 @@ export function PlanScreen({ data, reload }: { data: Data; reload: () => Promise
             </button>
           </div>
           <ExportPlan plan={plan} />
+          <CalendarExport plan={plan} sessions={data.sessions} isActive />
           <PlanDetails plan={plan} />
           {!hasDraft && (
             <Confirm
@@ -161,6 +163,7 @@ export function PlanScreen({ data, reload }: { data: Data; reload: () => Promise
             <PlanDetails plan={p} />
           </details>
           <ExportPlan plan={p} />
+          <CalendarExport plan={p} sessions={data.sessions} isActive={false} />
           <Confirm
             label="Delete plan"
             question={`Delete "${p.name}"? Your workout history is kept.`}

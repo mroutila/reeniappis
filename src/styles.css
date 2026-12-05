@@ -253,6 +253,17 @@ summary { cursor: pointer; font-weight: 600; min-height: 32px; }
 .btn.wide { width: 100%; margin-bottom: 12px; }
 .sub { margin: 16px 0 4px; font-size: 1rem; }
 
+/* Calendar export */
+details.calendar { margin: 10px 0; }
+details.calendar summary { min-height: 44px; display: flex; align-items: center; }
+.day-picks { border: 0; margin: 8px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.day-picks legend { margin-bottom: 6px; }
+.day-pick { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 48px; min-height: 44px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 10px; cursor: pointer; font-weight: 600; }
+.day-pick input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.day-pick.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.day-pick:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
+.form-grid input[type='date'], .form-grid input[type='time'], .form-grid select { min-height: 44px; padding: 0 10px; width: 100%; }
+
 /* Checkbox row */
 .check { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; cursor: pointer; }
 .check input { width: 22px; height: 22px; margin-top: 2px; accent-color: var(--ink); flex: none; }

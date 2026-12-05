@@ -4,7 +4,7 @@ A free, simple gym log. Import your training plan as JSON, log your sets, and th
 
 Runs entirely in the browser. There's no server and no account, and all data stays on your device.
 
-**Status:** M1–M4 from the spec and the workout-planning phase P1–P4: in-app plan editor, exercise types and notes, weekday/rotation schedules, and multiple plans with one active plan. Plus a backup reminder. The optional `.ics` calendar import (P5) is not built.
+**Status:** M1–M4 from the spec and the workout-planning phase P1–P5: in-app plan editor, exercise types and notes, weekday/rotation schedules, multiple plans, and calendar (.ics) export. Plus a backup reminder.
 
 ## Run it
 
@@ -89,6 +89,7 @@ src/
     kind.ts          exercise types and their labels
     schedule.ts      weekday/rotation schedules, today's workout
     plans.ts         active plan, duplicate, delete
+    calendar.ts      schedule → .ics calendar file
     migrate.ts       upgrade of older data to exercise ids
     pwa.ts           service worker, update and install prompts
     db.ts            IndexedDB via Dexie

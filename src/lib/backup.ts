@@ -190,9 +190,9 @@ export function backupFileName(now: Date = new Date()): string {
   return `reeniappi-backup-${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}.json`;
 }
 
-/** Start a browser download of text as a file. Shared by plan and backup export. */
-export function downloadText(text: string, fileName: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+/** Start a browser download of text as a file. Shared by plan, backup and calendar export. */
+export function downloadText(text: string, fileName: string, type = 'application/json'): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement('a');
   a.href = url;
   a.download = fileName;
