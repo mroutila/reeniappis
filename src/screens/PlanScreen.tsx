@@ -14,6 +14,9 @@ import type { Plan } from '../lib/types.ts';
 import { fmt } from '../lib/util.ts';
 import { PlanEditor } from './PlanEditor.tsx';
 
+/** The sample plan in the import format, as a file would contain it. */
+const SAMPLE_JSON = `${JSON.stringify(samplePlan, null, 2)}\n`;
+
 interface Editing {
   plan: Plan;
   isNew: boolean;
@@ -43,6 +46,20 @@ export function PlanScreen({ data, reload, startNew = false, onStarted }: Props)
   const hasDraft = data.sessions.some((s) => s.status === 'draft');
   const { plan } = data;
   const others = sortPlans(data.plans, plan?.id).filter((p) => p.id !== plan?.id);
+
+  const [sampleMsg, setSampleMsg] = useState('');
+  const downloadSample = () => {
+    downloadText(SAMPLE_JSON, 'sample-plan.json');
+    setSampleMsg('Saved sample-plan.json. Edit it, or give it to an AI as an example, then import it here.');
+  };
+  const copySample = async () => {
+    try {
+      await navigator.clipboard.writeText(SAMPLE_JSON);
+      setSampleMsg('Sample plan copied. Paste it into a note, or an AI chat as an example of the format.');
+    } catch {
+      setSampleMsg("Couldn't copy here. Use Download sample JSON instead.");
+    }
+  };
 
   const doImport = async (input: unknown) => {
     setMsg('');
@@ -222,7 +239,15 @@ export function PlanScreen({ data, reload, startNew = false, onStarted }: Props)
           <button type="button" class="btn ghost" disabled={hasDraft} onClick={() => doImport(samplePlan)}>
             Load sample plan
           </button>
+          <button type="button" class="btn ghost" onClick={downloadSample}>
+            Download sample JSON
+          </button>
         </div>
+        {sampleMsg && (
+          <p class="muted" role="status">
+            {sampleMsg}
+          </p>
+        )}
         {errors.length > 0 && (
           <div class="errors" role="alert">
             <p>
@@ -248,7 +273,12 @@ export function PlanScreen({ data, reload, startNew = false, onStarted }: Props)
             exercise is shown while you train. <code>schedule</code> is <code>{'{"weekdays": {"wed": "Day A"}}'}</code> or{' '}
             <code>{'{"rotation": ["Day A", "Day B"]}'}</code>, naming workouts.
           </p>
-          <pre>{JSON.stringify(samplePlan, null, 2)}</pre>
+          <div class="row">
+            <button type="button" class="btn ghost" onClick={copySample}>
+              Copy sample JSON
+            </button>
+          </div>
+          <pre>{SAMPLE_JSON}</pre>
         </details>
       </article>
     </section>
