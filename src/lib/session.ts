@@ -16,6 +16,7 @@ export function startSession(
     date: now.toISOString(),
     workoutId: workout.id,
     workoutName: workout.name,
+    unit,
     status: 'draft',
     entries: workout.exercises.map((ex) => {
       const s = nextWeight(ex, sessions, overrides.find((o) => o.exercise === ex.id), mode, unit);
@@ -46,4 +47,17 @@ export function addSet(session: Session, entryIndex: number): Session {
       i !== entryIndex ? e : { ...e, sets: [...e.sets, { weight: e.sets.at(-1)?.weight ?? 0, reps: null, done: false }] },
     ),
   };
+}
+
+/** A workout left open longer than this is dated by when it started, not when Finish was tapped. */
+export const LATE_FINISH_HOURS = 6;
+
+/**
+ * The date a finished workout is saved under: normally the finish time, but the start time
+ * if it was left open for hours (e.g. finished the next morning), so it lands on the right day.
+ */
+export function finishedDate(startIso: string, now: Date = new Date()): string {
+  const started = Date.parse(startIso);
+  if (Number.isFinite(started) && now.getTime() - started > LATE_FINISH_HOURS * 36e5) return new Date(started).toISOString();
+  return now.toISOString();
 }

@@ -2,6 +2,7 @@ import Dexie, { type Table, type Transaction } from 'dexie';
 import type { Backup } from './backup.ts';
 import { migrateData } from './migrate.ts';
 import { activeAfterDelete, activePlan } from './plans.ts';
+import { finishedDate } from './session.ts';
 import type { Override, Plan, Session, Settings } from './types.ts';
 
 // Typed with an intersection rather than class fields, so bundlers can't
@@ -91,12 +92,20 @@ export async function deletePlan(id: string): Promise<void> {
 
 export const saveSession = (s: Session) => db.sessions.put(s);
 export const deleteSession = (id: string) => db.sessions.delete(id);
+
+/** Throw away a workout in progress, and the manual weights set for it (they were for this session only). */
+export async function discardSession(s: Session): Promise<void> {
+  await db.transaction('rw', db.sessions, db.overrides, async () => {
+    await db.sessions.delete(s.id);
+    await db.overrides.bulkDelete(s.entries.map((e) => e.exerciseId ?? e.exercise));
+  });
+}
 export const saveOverride = (o: Override) => db.overrides.put(o);
 export const saveSettings = (s: Settings) => db.settings.put(s);
 
 /** Mark a draft done (dated now) and clear the overrides it used: they apply to one session only. */
 export async function finishSession(s: Session): Promise<Session> {
-  const done: Session = { ...s, status: 'done', date: new Date().toISOString() };
+  const done: Session = { ...s, status: 'done', date: finishedDate(s.date) };
   await db.transaction('rw', db.sessions, db.overrides, async () => {
     await db.sessions.put(done);
     await db.overrides.bulkDelete(s.entries.map((e) => e.exerciseId ?? e.exercise));

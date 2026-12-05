@@ -4,7 +4,7 @@ import { Confirm } from '../components/Confirm.tsx';
 import { NumInput } from '../components/NumInput.tsx';
 import { Welcome } from './Welcome.tsx';
 import type { Data } from '../lib/db.ts';
-import { deleteSession, finishSession } from '../lib/db.ts';
+import { discardSession, finishSession } from '../lib/db.ts';
 import { nextWeight, type Suggestion } from '../lib/progression.ts';
 import { addSet, applyWeightToOpenSets, startSession } from '../lib/session.ts';
 import type { DayKey, Entry, Exercise, Override, Plan, Session, SetLog, Unit, Workout } from '../lib/types.ts';
@@ -165,7 +165,7 @@ function Logger({ draft, plan, suggest, unit, onDraft, onOverride, reload }: Log
   };
 
   const discard = async () => {
-    await deleteSession(draft.id);
+    await discardSession(draft);
     await reload();
   };
 

@@ -66,6 +66,8 @@ export interface Session {
   /** Links to Workout.id (missing in older sessions; they match by name). */
   workoutId?: string;
   workoutName: string;
+  /** Unit the weights were logged in (missing in older sessions: use the settings unit). */
+  unit?: Unit;
   status: 'draft' | 'done';
   entries: Entry[];
 }

@@ -1,10 +1,10 @@
 import type { Exercise, Override, Plan, Session, Workout } from './types.ts';
-import { inferKind } from './kind.ts';
+import { inferKind, isKind } from './kind.ts';
 import { uid } from './util.ts';
 
 /** A plan as stored before ids existed: workouts and exercises may lack `id`. */
 export type LegacyPlan = Omit<Plan, 'workouts'> & {
-  workouts: (Omit<Workout, 'id' | 'exercises'> & { id?: string; exercises: (Omit<Exercise, 'id' | 'kind'> & { id?: string; kind?: Exercise['kind'] })[] })[];
+  workouts: (Omit<Workout, 'id' | 'exercises'> & { id?: string; exercises: (Omit<Exercise, 'id' | 'kind'> & { id?: string; kind?: unknown })[] })[];
 };
 
 export interface StoredData {
@@ -58,7 +58,7 @@ export function migrateData(data: StoredData): { plans: Plan[]; sessions: Sessio
     workouts: p.workouts.map((w) => ({
       ...w,
       id: w.id ?? uid(),
-      exercises: w.exercises.map((x) => ({ ...x, id: x.id ?? idFor(x.name), kind: x.kind ?? inferKind(x) })),
+      exercises: w.exercises.map((x) => ({ ...x, id: x.id ?? idFor(x.name), kind: isKind(x.kind) ? x.kind : inferKind(x) })),
     })),
   }));
 

@@ -1,10 +1,12 @@
 import { entryMatches, isCompleted } from './progression.ts';
-import type { Exercise, ExerciseKind, Plan, Session, SetLog } from './types.ts';
+import type { Exercise, ExerciseKind, Plan, Session, SetLog, Unit } from './types.ts';
 
 /** One finished session of one exercise, reduced to the numbers the charts need. */
 export interface SeriesPoint {
   sessionId: string;
   date: string;
+  /** Unit the session was logged in, when recorded. */
+  unit?: Unit;
   workoutName: string;
   sets: SetLog[];
   topWeight: number;
@@ -61,6 +63,7 @@ export function exerciseSeries(exercise: Pick<Exercise, 'id' | 'name'>, sessions
     out.push({
       sessionId: s.id,
       date: s.date,
+      ...(s.unit ? { unit: s.unit } : {}),
       workoutName: s.workoutName,
       sets,
       topWeight,

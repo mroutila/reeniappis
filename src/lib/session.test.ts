@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addSet, applyWeightToOpenSets, startSession } from './session.ts';
+import { addSet, applyWeightToOpenSets, finishedDate, startSession } from './session.ts';
 import type { Session, Workout } from './types.ts';
 
 const workout: Workout = {
@@ -39,5 +39,17 @@ describe('session helpers', () => {
     const s = addSet(startSession(workout, history, [], 'any', 'kg'), 0);
     expect(s.entries[0].sets).toHaveLength(4);
     expect(s.entries[0].sets[3].weight).toBe(62.5);
+  });
+});
+
+describe('finishedDate', () => {
+  it('uses the finish time normally, the start time when left open for hours', () => {
+    const start = '2026-12-05T17:00:00.000Z';
+    expect(finishedDate(start, new Date('2026-12-05T18:10:00.000Z'))).toBe('2026-12-05T18:10:00.000Z');
+    expect(finishedDate(start, new Date('2026-12-06T07:30:00.000Z'))).toBe(start);
+  });
+
+  it('records the unit on new sessions', () => {
+    expect(startSession(workout, [], [], 'any', 'lb').unit).toBe('lb');
   });
 });

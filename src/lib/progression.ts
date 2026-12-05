@@ -78,7 +78,8 @@ export function nextWeight(
   const topSets = last.sets.filter((s) => s.weight === top);
   const hit =
     mode === 'all'
-      ? last.sets.every((s) => reps(s) >= ex.repMax)
+      ? // Every planned set must be done and at the top of the range, not just the ones ticked.
+        last.sets.length >= ex.sets && last.sets.every((s) => reps(s) >= ex.repMax)
       : topSets.some((s) => reps(s) >= ex.repMax);
   const u = ` ${unit}`;
 

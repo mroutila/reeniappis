@@ -114,7 +114,7 @@ describe('validatePlan', () => {
     const p = updateExercise(plan(), 'wa', 0, { repMin: 10, repMax: 8, sets: 0 });
     const errors = validatePlan(p);
     expect(errors).toContain('Day A, Bench press: the top of the rep range is below the bottom.');
-    expect(errors).toContain('Day A, Bench press: sets must be a whole number of 1 or more.');
+    expect(errors).toContain('Day A, Bench press: sets must be a whole number from 1 to 20.');
     const dup = renameExercise(plan(), 'wa', 0, 'Leg press', false);
     expect(validatePlan(dup).some((e) => e.startsWith('Two different exercises are called "Leg press"'))).toBe(true);
     const dupW = { ...plan(), workouts: plan().workouts.map((w) => ({ ...w, name: 'Day A' })) };

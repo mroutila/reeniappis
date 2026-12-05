@@ -82,6 +82,17 @@ describe('parsePlan', () => {
     expect(bad.ok).toBe(false);
   });
 
+  it('rejects absurd sizes that would freeze the app', () => {
+    const r = parsePlan({ name: 'T', workouts: [{ name: 'A', exercises: [
+      { name: 'X', sets: 300000, reps: [8, 10], increment: 0, start: 0 },
+      { name: 'Y', sets: 3, reps: [8, 5000], increment: 0, start: 0 },
+    ] }] });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.errors).toContain('A, exercise 1 (X): "sets" must be a whole number from 1 to 20.');
+    expect(r.errors).toContain('A, exercise 2 (Y): "reps" can be at most 1000.');
+  });
+
   it('parses the sample plan', () => {
     const r = parsePlan(samplePlan);
     expect(r.ok).toBe(true);

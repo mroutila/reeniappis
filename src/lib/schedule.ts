@@ -45,6 +45,30 @@ function nextWeekday(plan: Plan, days: Partial<Record<DayKey, string>>, from: Da
   return undefined;
 }
 
+/**
+ * Where you are in a rotation, by replaying finished sessions oldest first. Each session moves
+ * you to just after the next slot (from where you are) that it matches, so a rotation that
+ * repeats a workout (A, B, A, C) advances correctly, and a skipped or swapped workout re-syncs.
+ */
+export function rotationPosition(order: Workout[], sessions: Session[]): { position: number; lastIndex: number; last?: Session } {
+  const chronological = sessions.filter((s) => s.status === 'done').sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  let position = 0;
+  let lastIndex = -1;
+  let last: Session | undefined;
+  for (const s of chronological) {
+    for (let k = 0; k < order.length; k++) {
+      const idx = (position + k) % order.length;
+      if (sessionIsWorkout(s, order[idx])) {
+        lastIndex = idx;
+        position = idx + 1;
+        last = s;
+        break;
+      }
+    }
+  }
+  return { position: position % order.length, lastIndex, last };
+}
+
 /** What the Train tab should suggest right now. */
 export function scheduleStatus(plan: Plan, sessions: Session[], now: Date = new Date()): ScheduleStatus {
   const s = plan.schedule;
@@ -63,10 +87,8 @@ export function scheduleStatus(plan: Plan, sessions: Session[], now: Date = new 
 
   const order = s.order.map((id) => plan.workouts.find((w) => w.id === id)).filter((w): w is Workout => w !== undefined);
   if (order.length === 0) return { kind: 'none' };
-  // The latest finished session of a workout in the rotation decides what comes next.
-  const last = done.find((x) => order.some((w) => sessionIsWorkout(x, w)));
-  const lastIndex = last ? order.findIndex((w) => sessionIsWorkout(last, w)) : -1;
-  const next = order[(lastIndex + 1) % order.length];
+  const { position, lastIndex, last } = rotationPosition(order, done);
+  const next = order[position % order.length];
   if (last && sameLocalDay(new Date(last.date), now)) return { kind: 'done', workout: order[lastIndex], next: { workout: next } };
   return { kind: 'next', workout: next };
 }

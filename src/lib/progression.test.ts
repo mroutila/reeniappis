@@ -52,6 +52,13 @@ describe('nextWeight', () => {
     expect(s.reason).toContain('All sets hit 10+ reps');
   });
 
+  it('all mode: needs every planned set done, not just the ticked ones', () => {
+    const one = [session('2026-12-01T10:00:00Z', [set(40, 10), set(40, null, false), set(40, null, false)])];
+    expect(nextWeight(bench, one, undefined, 'all').weight).toBe(40);
+    const all = [session('2026-12-01T10:00:00Z', [set(40, 10), set(40, 10), set(40, 11)])];
+    expect(nextWeight(bench, all, undefined, 'all').weight).toBe(42.5);
+  });
+
   it('ignores sets that are not ticked done', () => {
     const notDoneHit = [session('2026-12-01T10:00:00Z', [set(60, 10, false), set(60, 9)])];
     expect(nextWeight(bench, notDoneHit).weight).toBe(60);

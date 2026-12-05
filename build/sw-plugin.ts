@@ -22,7 +22,10 @@ export function serviceWorker(): Plugin {
       const publicFiles = readdirSync(publicDir).filter((f) => !f.startsWith('.'));
       const files = ['./', ...new Set(['index.html', ...built, ...publicFiles])].sort();
 
+      const template = readFileSync(join(here, 'sw-template.js'), 'utf8');
       const hash = createHash('sha256');
+      // The worker's own code counts too: a change to it alone must still roll the cache.
+      hash.update(template);
       for (const f of built) {
         const out = bundle[f];
         hash.update(f);
@@ -31,7 +34,7 @@ export function serviceWorker(): Plugin {
       for (const f of publicFiles) hash.update(f).update(readFileSync(join(publicDir, f)));
       const version = hash.digest('hex').slice(0, 12);
 
-      const source = readFileSync(join(here, 'sw-template.js'), 'utf8')
+      const source = template
         .replace('__VERSION__', version)
         .replace('__PRECACHE__', JSON.stringify(files, null, 2));
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });

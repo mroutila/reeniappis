@@ -64,7 +64,7 @@ function SessionList({ data, reload }: { data: Data; reload: () => Promise<unkno
           <SessionEditor
             key={s.id}
             session={s}
-            unit={unit}
+            unit={s.unit ?? unit}
             kindOf={kindOf}
             onCancel={() => setEditing(null)}
             onSave={async (updated) => {
@@ -90,8 +90,8 @@ function SessionList({ data, reload }: { data: Data; reload: () => Promise<unkno
                   <li key={i}>
                     <span>{(e.exerciseId && currentName.get(e.exerciseId)) || e.exercise}</span>
                     <span class="num">
-                      {sets.map((x) => setLabel(x, kind, unit)).join(', ')}
-                      {kind === 'weight' && <span class="muted"> {unit}</span>}
+                      {sets.map((x) => setLabel(x, kind, s.unit ?? unit)).join(', ')}
+                      {kind === 'weight' && <span class="muted"> {s.unit ?? unit}</span>}
                     </span>
                   </li>
                 );

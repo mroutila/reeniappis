@@ -1,5 +1,5 @@
 /** Pure editing actions for the plan editor. Each returns a new plan; nothing is mutated. */
-import { MAX_NOTE } from './plan.ts';
+import { MAX_NOTE, MAX_REPS, MAX_SETS } from './plan.ts';
 import { scheduleErrors, withoutWorkout } from './schedule.ts';
 import type { Exercise, ExerciseKind, Plan, Schedule, Session, Unit, Workout } from './types.ts';
 import { uid } from './util.ts';
@@ -213,9 +213,10 @@ export function validatePlan(p: Plan): string[] {
     w.exercises.forEach((x, xi) => {
       const at = `${wLabel}, ${x.name.trim() || `exercise ${xi + 1}`}`;
       if (!x.name.trim()) errors.push(`${wLabel}, exercise ${xi + 1}: give it a name.`);
-      if (!isWhole(x.sets) || x.sets < 1) errors.push(`${at}: sets must be a whole number of 1 or more.`);
+      if (!isWhole(x.sets) || x.sets < 1 || x.sets > MAX_SETS) errors.push(`${at}: sets must be a whole number from 1 to ${MAX_SETS}.`);
       if (!isWhole(x.repMin) || !isWhole(x.repMax) || x.repMin < 1) errors.push(`${at}: reps must be whole numbers of 1 or more.`);
       else if (x.repMax < x.repMin) errors.push(`${at}: the top of the rep range is below the bottom.`);
+      else if (x.repMax > MAX_REPS) errors.push(`${at}: the rep range can go up to ${MAX_REPS} at most.`);
       if (!(x.increment >= 0)) errors.push(`${at}: the increase can't be negative.`);
       if (!(x.start >= 0)) errors.push(`${at}: the starting weight can't be negative.`);
       if ((x.notes ?? '').length > MAX_NOTE) errors.push(`${at}: notes can be at most ${MAX_NOTE} characters.`);

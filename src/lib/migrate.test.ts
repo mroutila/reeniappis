@@ -50,6 +50,11 @@ describe('migrateData', () => {
     expect(a.exercises.map((x) => x.kind)).toEqual(['weight', 'weight']);
   });
 
+  it('replaces an unknown exercise type from a hand-edited backup', () => {
+    const bad = { ...legacyPlan, workouts: [{ name: 'Day A', exercises: [{ name: 'Plank (seconds)', kind: 'foo', sets: 3, repMin: 30, repMax: 45, increment: 0, start: 0 }] }] };
+    expect(migrateData({ plans: [bad], sessions: [], overrides: [] }).plans[0].workouts[0].exercises[0].kind).toBe('time');
+  });
+
   it('changes nothing when run again', () => {
     expect(migrateData(m)).toEqual(m);
   });

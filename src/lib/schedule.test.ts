@@ -19,7 +19,7 @@ const rotation: Plan = { ...base, schedule: { type: 'rotation', order: ['a', 'b'
 const wed = new Date(2026, 11, 2, 18, 0);
 const thu = new Date(2026, 11, 3, 18, 0);
 const done = (workoutId: string, at: Date): Session => ({
-  id: `${workoutId}-${at.getTime()}`, date: at.toISOString(), workoutId, workoutName: workoutId === 'a' ? 'Strength A' : 'Strength B',
+  id: `${workoutId}-${at.getTime()}`, date: at.toISOString(), workoutId, workoutName: `Strength ${workoutId.toUpperCase()}`,
   status: 'done', entries: [],
 });
 
@@ -54,6 +54,20 @@ describe('rotation', () => {
     expect(afterA.kind === 'next' && afterA.workout.id).toBe('b');
     const wraps = scheduleStatus(rotation, [done('a', new Date(2026, 11, 1, 9)), done('b', new Date(2026, 11, 1, 19))], wed);
     expect(wraps.kind === 'next' && wraps.workout.id).toBe('a');
+  });
+
+  it('works through a rotation that repeats a workout', () => {
+    const c = { ...base.workouts[0], id: 'c', name: 'Strength C' };
+    const p: Plan = { ...base, workouts: [...base.workouts, c], schedule: { type: 'rotation', order: ['a', 'b', 'a', 'c'] } };
+    const sessions: Session[] = [];
+    const seen: string[] = [];
+    for (let i = 0; i < 8; i++) {
+      const s = scheduleStatus(p, sessions, new Date(2026, 11, 10 + i, 18));
+      if (s.kind !== 'next') throw new Error(`expected next, got ${s.kind}`);
+      seen.push(s.workout.id);
+      sessions.push(done(s.workout.id, new Date(2026, 11, 10 + i, 9)));
+    }
+    expect(seen.join('')).toBe('abacabac');
   });
 
   it('says when today is done and what comes next', () => {

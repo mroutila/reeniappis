@@ -30,7 +30,9 @@ export function Progress({ data }: { data: Data }) {
   const available = measuresFor(series, kind);
   const m = available.includes(measure) ? measure : available[0];
   const meta = measureMeta(m, kind);
-  const unit = meta.hasUnit ? ` ${data.settings.unit}` : '';
+  // Sessions remember their unit; older ones fall back to the current setting.
+  const unitOf = (p?: { unit?: string }) => p?.unit ?? data.settings.unit;
+  const unit = meta.hasUnit ? ` ${unitOf(series.at(-1))}` : '';
   const sel = series.find((p) => p.sessionId === selected) ?? series.at(-1);
   const first = series[0];
   const last = series.at(-1) ?? first;
@@ -110,8 +112,8 @@ export function Progress({ data }: { data: Data }) {
             </div>
             <p class="muted">{sel.workoutName}</p>
             <p class="num">
-              {sel.sets.map((x) => setLabel(x, kind ?? 'weight', data.settings.unit)).join('  ·  ')}
-              {(kind ?? 'weight') === 'weight' && <span class="muted"> {data.settings.unit}</span>}
+              {sel.sets.map((x) => setLabel(x, kind ?? 'weight', unitOf(sel))).join('  ·  ')}
+              {(kind ?? 'weight') === 'weight' && <span class="muted"> {unitOf(sel)}</span>}
             </p>
             <p class="muted">
               {meta.short}: {num.format(valueOf(sel, m))}

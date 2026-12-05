@@ -31,6 +31,9 @@ export function parseReps(v: unknown): [number, number] | null {
 
 const optId = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 export const MAX_NOTE = 300;
+/** Guards against typos like "sets": 300000 that would freeze the app. */
+export const MAX_SETS = 20;
+export const MAX_REPS = 1000;
 
 /**
  * Validate and normalise an imported plan. Accepts JSON text or an already-parsed object.
@@ -96,10 +99,13 @@ export function parsePlan(input: unknown, now: Date = new Date(), known: Map<str
         }
         const before = errors.length;
         if (!xName) errors.push(`${at}: missing name.`);
-        if (!isNum(x.sets) || !Number.isInteger(x.sets) || x.sets < 1) errors.push(`${at}: "sets" must be a whole number of 1 or more.`);
+        if (!isNum(x.sets) || !Number.isInteger(x.sets) || x.sets < 1 || x.sets > MAX_SETS) {
+          errors.push(`${at}: "sets" must be a whole number from 1 to ${MAX_SETS}.`);
+        }
         const range = x.reps === undefined ? null : parseReps(x.reps);
         if (x.reps === undefined) errors.push(`${at}: missing rep range.`);
         else if (!range) errors.push(`${at}: "reps" must look like [8, 10] or "8-10", with min ≤ max.`);
+        else if (range[1] > MAX_REPS) errors.push(`${at}: "reps" can be at most ${MAX_REPS}.`);
         if (!isNum(x.increment) || x.increment < 0) errors.push(`${at}: "increment" must be a number of 0 or more.`);
         if (!isNum(x.start) || x.start < 0) errors.push(`${at}: "start" must be a number of 0 or more.`);
         if (x.kind !== undefined && !isKind(x.kind)) errors.push(`${at}: "kind" must be "weight", "bodyweight" or "time".`);
