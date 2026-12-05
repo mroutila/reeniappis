@@ -4,11 +4,12 @@ import { NumInput } from '../components/NumInput.tsx';
 import {
   addExercise, addWorkout, cleanNotes, type ExerciseFields, type KnownExercise, linkFreshExercises, moveExercise,
   moveWorkout, removeExercise, removeWorkout, renameExercise, renamePlan, renameWorkout, setExerciseKind, setPlanUnit,
-  setWorkoutNotes, updateExercise, validatePlan,
+  setSchedule, setWorkoutNotes, updateExercise, validatePlan,
 } from '../lib/planEdit.ts';
+import { DAYS } from '../lib/schedule.ts';
 import { KINDS, rangeLabel } from '../lib/kind.ts';
 import { MAX_NOTE } from '../lib/plan.ts';
-import type { Exercise, ExerciseKind, Plan, Unit, Workout } from '../lib/types.ts';
+import type { DayKey, Exercise, ExerciseKind, Plan, Schedule, Unit, Workout } from '../lib/types.ts';
 import { fmt } from '../lib/util.ts';
 
 interface Props {
@@ -149,6 +150,8 @@ export function PlanEditor({ initial, isNew, history, onSave, onCancel }: Props)
       >
         + Add workout
       </button>
+
+      <ScheduleEditor plan={plan} onChange={(schedule) => change((p) => setSchedule(p, schedule))} />
 
       {errors.length > 0 && (
         <div class="errors" role="alert">
@@ -412,4 +415,146 @@ function ExerciseForm({ ex, unit, isFresh, match, onRename, onUpdate, onKind, on
       </div>
     </li>
   );
+}
+
+interface ScheduleProps {
+  plan: Plan;
+  onChange: (schedule: Schedule | undefined) => void;
+}
+
+/** None, a workout per weekday, or a rotation in order. */
+function ScheduleEditor({ plan, onChange }: ScheduleProps) {
+  const s = plan.schedule;
+  const type = s?.type ?? 'none';
+  const workouts = plan.workouts;
+  const name = (id: string) => workouts.find((w) => w.id === id)?.name.trim() || 'Unnamed workout';
+
+  const choose = (t: 'none' | 'weekdays' | 'rotation') => {
+    if (t === 'none') onChange(undefined);
+    else if (t === 'rotation') onChange({ type: 'rotation', order: workouts.map((w) => w.id) });
+    else {
+      // Spread workouts over Mon, Wed, Fri… as a starting point.
+      const days: Partial<Record<DayKey, string>> = {};
+      const slots: DayKey[] = ['mon', 'wed', 'fri', 'sat', 'tue', 'thu', 'sun'];
+      workouts.slice(0, 7).forEach((w, i) => (days[slots[i]] = w.id));
+      onChange({ type: 'weekdays', days });
+    }
+  };
+
+  return (
+    <article class="card">
+      <h3>Schedule</h3>
+      <div class="seg" role="group" aria-label="Schedule type">
+        {(
+          [
+            ['none', 'None'],
+            ['weekdays', 'Weekdays'],
+            ['rotation', 'Rotation'],
+          ] as const
+        ).map(([id, label]) => (
+          <button type="button" key={id} aria-pressed={type === id} class={type === id ? 'on' : ''} onClick={() => type !== id && choose(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {type === 'none' && <p class="muted">No schedule: you pick a workout each time.</p>}
+
+      {s?.type === 'weekdays' && (
+        <>
+          <p class="muted">Train shows the workout planned for today, and rest days in between.</p>
+          <div class="days">
+            {DAYS.map((d) => (
+              <label key={d.key} class="day-row">
+                <span>{d.long}</span>
+                <select
+                  value={s.days[d.key] ?? ''}
+                  onChange={(e) => {
+                    const v = e.currentTarget.value;
+                    const days = { ...s.days };
+                    if (v) days[d.key] = v;
+                    else delete days[d.key];
+                    onChange({ type: 'weekdays', days });
+                  }}
+                >
+                  <option value="">Rest</option>
+                  {workouts.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name.trim() || 'Unnamed workout'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+        </>
+      )}
+
+      {s?.type === 'rotation' && (
+        <>
+          <p class="muted">Train suggests the next workout in this order, whatever day you train.</p>
+          <ol class="rotation">
+            {s.order.map((id, i) => (
+              <li key={`${i}-${id}`} class="ex-row">
+                <span class="grow">
+                  {i + 1}. {name(id)}
+                </span>
+                <div class="icon-row">
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    disabled={i === 0}
+                    aria-label={`Move ${name(id)} earlier`}
+                    onClick={() => onChange({ type: 'rotation', order: swap(s.order, i, i - 1) })}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    disabled={i === s.order.length - 1}
+                    aria-label={`Move ${name(id)} later`}
+                    onClick={() => onChange({ type: 'rotation', order: swap(s.order, i, i + 1) })}
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    aria-label={`Remove ${name(id)} from the rotation`}
+                    onClick={() => onChange({ type: 'rotation', order: s.order.filter((_, j) => j !== i) })}
+                  >
+                    ×
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <label class="field">
+            <span class="muted">Add to the rotation</span>
+            <select
+              value=""
+              onChange={(e) => {
+                const v = e.currentTarget.value;
+                if (v) onChange({ type: 'rotation', order: [...s.order, v] });
+              }}
+            >
+              <option value="">Choose a workout…</option>
+              {workouts.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name.trim() || 'Unnamed workout'}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
+    </article>
+  );
+}
+
+function swap<T>(arr: T[], i: number, j: number): T[] {
+  const out = [...arr];
+  [out[i], out[j]] = [out[j], out[i]];
+  return out;
 }

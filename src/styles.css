@@ -216,6 +216,19 @@ summary { cursor: pointer; font-weight: 600; min-height: 32px; }
 }
 .tabs button.active { background: var(--hi); color: var(--on-hi); }
 
+/* Today card + schedule */
+.eyebrow { margin: 0 0 2px; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.card.featured { border: 2px solid var(--accent); }
+.card.featured .h { margin: 0 0 8px; }
+.start-big { margin-top: 12px; }
+.status-card .h { margin: 0 0 4px; }
+.done-card { border-color: color-mix(in srgb, var(--azure-mist) 45%, var(--french-blue)); }
+.section-title { font-size: 1rem; margin: 18px 0 8px; color: var(--muted); }
+.days { display: grid; gap: 6px; }
+.day-row { display: grid; grid-template-columns: 7rem minmax(0, 1fr); align-items: center; gap: 8px; }
+.day-row select { width: 100%; }
+.rotation { list-style: none; margin: 8px 0; padding: 0; }
+
 /* Notes */
 .note { margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid var(--hi); background: color-mix(in srgb, var(--periwinkle) 18%, transparent); border-radius: 0 8px 8px 0; font-size: 0.9rem; }
 .note-line { display: block; font-size: 0.8rem; font-style: italic; }

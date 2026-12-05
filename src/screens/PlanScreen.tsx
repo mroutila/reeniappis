@@ -7,6 +7,7 @@ import { knownExercises, knownIdMap, newPlan } from '../lib/planEdit.ts';
 import { samplePlan } from '../lib/samplePlan.ts';
 import type { Plan } from '../lib/types.ts';
 import { rangeLabel, weightLabel } from '../lib/kind.ts';
+import { scheduleSummary } from '../lib/schedule.ts';
 import { fmt } from '../lib/util.ts';
 import { PlanEditor } from './PlanEditor.tsx';
 
@@ -76,6 +77,7 @@ export function PlanScreen({ data, reload }: { data: Data; reload: () => Promise
         <article class="card">
           <h3>Current plan: {plan.name}</h3>
           <p class="muted">Imported {new Date(plan.importedAt).toLocaleDateString()}</p>
+          <p>{scheduleSummary(plan)}</p>
           <div class="row">
             <button type="button" class="btn" disabled={hasDraft} onClick={() => setEditing({ plan, isNew: false })}>
               Edit plan
@@ -173,7 +175,8 @@ export function PlanScreen({ data, reload }: { data: Data; reload: () => Promise
           <p class="muted">
             Optional: <code>kind</code> is <code>"weight"</code>, <code>"bodyweight"</code> or <code>"time"</code> (reps
             are then seconds, and the weight never increases automatically), and <code>notes</code> on a workout or
-            exercise is shown while you train.
+            exercise is shown while you train. <code>schedule</code> is <code>{'{"weekdays": {"wed": "Day A"}}'}</code> or{' '}
+            <code>{'{"rotation": ["Day A", "Day B"]}'}</code>, naming workouts.
           </p>
           <pre>{JSON.stringify(samplePlan, null, 2)}</pre>
         </details>

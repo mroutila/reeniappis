@@ -27,12 +27,20 @@ export interface Workout {
   exercises: Exercise[];
 }
 
+export type DayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
+/** When workouts happen. Workouts are referenced by id. No schedule = pick freely. */
+export type Schedule =
+  | { type: 'weekdays'; days: Partial<Record<DayKey, string>> }
+  | { type: 'rotation'; order: string[] };
+
 export interface Plan {
   id: string;
   name: string;
   unit: Unit;
   importedAt: string;
   workouts: Workout[];
+  schedule?: Schedule;
 }
 
 export interface SetLog {
@@ -55,6 +63,8 @@ export interface Session {
   id: string;
   /** ISO timestamp. Start time while a draft; finish time once done. */
   date: string;
+  /** Links to Workout.id (missing in older sessions; they match by name). */
+  workoutId?: string;
   workoutName: string;
   status: 'draft' | 'done';
   entries: Entry[];

@@ -1,5 +1,6 @@
 import type { Exercise, Plan, Unit, Workout } from './types.ts';
 import { inferKind, isKind } from './kind.ts';
+import { scheduleFromJson, scheduleToJson } from './schedule.ts';
 import { uid } from './util.ts';
 
 export type ParseResult = { ok: true; plan: Plan } | { ok: false; errors: string[] };
@@ -128,14 +129,21 @@ export function parsePlan(input: unknown, now: Date = new Date(), known: Map<str
   }
 
   if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, plan: { id: uid(), name, unit, importedAt: now.toISOString(), workouts } };
+  const sched = scheduleFromJson(data.schedule, workouts);
+  if (sched.errors.length > 0) return { ok: false, errors: sched.errors };
+  return {
+    ok: true,
+    plan: { id: uid(), name, unit, importedAt: now.toISOString(), workouts, ...(sched.schedule ? { schedule: sched.schedule } : {}) },
+  };
 }
 
 /** The plan as a plain object in the import format (ids kept, so re-importing keeps history links). */
 export function planToObject(plan: Plan) {
+  const schedule = scheduleToJson(plan);
   return {
     name: plan.name,
     unit: plan.unit,
+    ...(schedule ? { schedule } : {}),
     workouts: plan.workouts.map((w) => ({
       id: w.id,
       name: w.name,

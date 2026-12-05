@@ -6,8 +6,9 @@ import type { Data } from '../lib/db.ts';
 import { deleteSession, finishSession } from '../lib/db.ts';
 import { nextWeight, type Suggestion } from '../lib/progression.ts';
 import { addSet, applyWeightToOpenSets, startSession } from '../lib/session.ts';
-import type { Entry, Exercise, Override, Plan, Session, SetLog, Unit } from '../lib/types.ts';
+import type { DayKey, Entry, Exercise, Override, Plan, Session, SetLog, Unit, Workout } from '../lib/types.ts';
 import { rangeLabel, repsHeader, weightHeader, weightLabel } from '../lib/kind.ts';
+import { DAYS, scheduleStatus } from '../lib/schedule.ts';
 
 interface Props {
   data: Data;
@@ -39,38 +40,99 @@ export function Train({ data, onDraft, onOverride, reload, goPlan }: Props) {
     return <Logger draft={draft} plan={plan} suggest={suggest} unit={settings.unit} onDraft={onDraft} onOverride={onOverride} reload={reload} />;
   }
 
+  const start = (w: Workout) => onDraft(startSession(w, sessions, overrides, settings.progressionMode, settings.unit));
+  const status = scheduleStatus(plan, sessions);
+  const featured = status.kind === 'today' || status.kind === 'next' ? status.workout : null;
+  const others = plan.workouts.filter((w) => w.id !== featured?.id);
+  const dayName = (d?: DayKey) => (d ? DAYS.find((x) => x.key === d)?.long : undefined);
+
   return (
     <section>
-      <h2 class="h">Choose today's workout</h2>
-      {plan.workouts.map((w) => (
-        <article class="card" key={w.id}>
-          <div class="card-head">
-            <h3>{w.name}</h3>
-            <button
-              type="button"
-              class="btn"
-              onClick={() => onDraft(startSession(w, sessions, overrides, settings.progressionMode, settings.unit))}
-            >
-              Start
-            </button>
-          </div>
-          <ul class="preview">
-            {w.exercises.map((ex, i) => {
-              const s = suggest(ex);
-              return (
-                <li key={`${i}-${ex.id}`}>
-                  <span>{ex.name}</span>
-                  <span class="nowrap">
-                    <Badge s={s} unit={settings.unit} />
-                    <span class="num">{weightLabel(s.weight, ex.kind, settings.unit)}</span>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+      {featured ? (
+        <WorkoutPreview
+          workout={featured}
+          label={status.kind === 'today' ? 'Today' : 'Next up'}
+          featured
+          suggest={suggest}
+          unit={settings.unit}
+          onStart={() => start(featured)}
+        />
+      ) : status.kind === 'rest' ? (
+        <article class="card status-card">
+          <p class="eyebrow">Today</p>
+          <h2 class="h">Rest day</h2>
+          {status.next && (
+            <p class="muted">
+              Next: <strong>{status.next.workout.name}</strong> on {dayName(status.next.day)}.
+            </p>
+          )}
         </article>
+      ) : status.kind === 'done' ? (
+        <article class="card status-card done-card">
+          <p class="eyebrow">Today</p>
+          <h2 class="h">✓ {status.workout.name} done</h2>
+          {status.next && (
+            <p class="muted">
+              Next: <strong>{status.next.workout.name}</strong>
+              {status.next.day ? ` on ${dayName(status.next.day)}` : ''}.
+            </p>
+          )}
+        </article>
+      ) : (
+        <h2 class="h">Choose today's workout</h2>
+      )}
+
+      {status.kind !== 'none' && others.length > 0 && <h3 class="section-title">{featured ? 'Other workouts' : 'Or pick a workout'}</h3>}
+      {others.map((w) => (
+        <WorkoutPreview key={w.id} workout={w} suggest={suggest} unit={settings.unit} onStart={() => start(w)} />
       ))}
     </section>
+  );
+}
+
+interface PreviewProps {
+  workout: Workout;
+  label?: string;
+  featured?: boolean;
+  suggest: (ex: Exercise) => Suggestion;
+  unit: Unit;
+  onStart: () => void;
+}
+
+/** A workout with each exercise's suggested weight, and a Start button. */
+function WorkoutPreview({ workout: w, label, featured = false, suggest, unit, onStart }: PreviewProps) {
+  return (
+    <article class={`card${featured ? ' featured' : ''}`}>
+      {label && <p class="eyebrow">{label}</p>}
+      <div class="card-head">
+        {featured ? <h2 class="h">{w.name}</h2> : <h3>{w.name}</h3>}
+        {!featured && (
+          <button type="button" class="btn" onClick={onStart}>
+            Start
+          </button>
+        )}
+      </div>
+      {w.notes && <p class="note">{w.notes}</p>}
+      <ul class="preview">
+        {w.exercises.map((ex, i) => {
+          const s = suggest(ex);
+          return (
+            <li key={`${i}-${ex.id}`}>
+              <span>{ex.name}</span>
+              <span class="nowrap">
+                <Badge s={s} unit={unit} />
+                <span class="num">{weightLabel(s.weight, ex.kind, unit)}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {featured && (
+        <button type="button" class="btn big start-big" onClick={onStart}>
+          Start {w.name}
+        </button>
+      )}
+    </article>
   );
 }
 
@@ -86,7 +148,9 @@ interface LoggerProps {
 
 function Logger({ draft, plan, suggest, unit, onDraft, onOverride, reload }: LoggerProps) {
   const [busy, setBusy] = useState(false);
-  const workout = plan.workouts.find((w) => w.name === draft.workoutName);
+  const workout =
+    plan.workouts.find((w) => draft.workoutId !== undefined && w.id === draft.workoutId) ??
+    plan.workouts.find((w) => w.name === draft.workoutName);
   const doneCount = draft.entries.flatMap((e) => e.sets).filter((s) => s.done).length;
 
   const setSet = (ei: number, si: number, patch: Partial<SetLog>) =>

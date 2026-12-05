@@ -4,7 +4,7 @@ A free, simple gym log. Import your training plan as JSON, log your sets, and th
 
 Runs entirely in the browser. There's no server and no account, and all data stays on your device.
 
-**Status:** M1–M4 from the spec, plus workout-planning steps P1 (in-app plan editor, stable exercise ids) and P2 (exercise types: weight, bodyweight, timed; notes). Next: P3 (schedule and today's workout).
+**Status:** M1–M4 from the spec, plus workout-planning steps P1 (plan editor, stable exercise ids), P2 (exercise types, notes) and P3 (weekday or rotation schedule, today's workout). Next: P4 (multiple plans).
 
 ## Run it
 
@@ -61,6 +61,7 @@ See `sample-plan.json`, or **Plan → See the plan format** in the app.
 | `start` | First-session weight (≥ 0; added weight for bodyweight and timed moves) |
 | `kind` | Optional: `"weight"`, `"bodyweight"` or `"time"` (reps are seconds, never auto-increases). Guessed when missing |
 | `notes` | Optional text on a workout or exercise, shown while training (max 300 characters) |
+| `schedule` | Optional, on the plan: `{"weekdays": {"wed": "Day A", "sat": "Day B"}}` or `{"rotation": ["Day A", "Day B"]}`, naming workouts |
 
 ## Offline and install
 
@@ -86,6 +87,7 @@ src/
     backup.ts        backup export/import + validation
     planEdit.ts      plan editor actions + validation
     kind.ts          exercise types and their labels
+    schedule.ts      weekday/rotation schedules, today's workout
     migrate.ts       upgrade of older data to exercise ids
     pwa.ts           service worker, update and install prompts
     db.ts            IndexedDB via Dexie

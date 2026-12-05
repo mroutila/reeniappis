@@ -1,6 +1,7 @@
 /** Pure editing actions for the plan editor. Each returns a new plan; nothing is mutated. */
 import { MAX_NOTE } from './plan.ts';
-import type { Exercise, ExerciseKind, Plan, Session, Unit, Workout } from './types.ts';
+import { scheduleErrors, withoutWorkout } from './schedule.ts';
+import type { Exercise, ExerciseKind, Plan, Schedule, Session, Unit, Workout } from './types.ts';
 import { uid } from './util.ts';
 
 export interface KnownExercise {
@@ -69,7 +70,17 @@ export function addWorkout(p: Plan): { plan: Plan; workoutId: string } {
 }
 
 export const renameWorkout = (p: Plan, wid: string, name: string): Plan => mapWorkout(p, wid, (w) => ({ ...w, name }));
-export const removeWorkout = (p: Plan, wid: string): Plan => ({ ...p, workouts: p.workouts.filter((w) => w.id !== wid) });
+export function removeWorkout(p: Plan, wid: string): Plan {
+  const schedule = withoutWorkout(p.schedule, wid);
+  const { schedule: _old, ...rest } = p;
+  return { ...rest, ...(schedule ? { schedule } : {}), workouts: p.workouts.filter((w) => w.id !== wid) };
+}
+
+/** Set or clear (undefined) the plan's schedule. */
+export function setSchedule(p: Plan, schedule: Schedule | undefined): Plan {
+  const { schedule: _old, ...rest } = p;
+  return schedule ? { ...rest, schedule } : rest;
+}
 export function moveWorkout(p: Plan, wid: string, dir: -1 | 1): Plan {
   return { ...p, workouts: move(p.workouts, p.workouts.findIndex((w) => w.id === wid), dir) };
 }
@@ -216,6 +227,7 @@ export function validatePlan(p: Plan): string[] {
       }
     });
   });
+  errors.push(...scheduleErrors(p));
   for (const [k, count] of workoutNames) {
     if (count > 1) errors.push(`Two workouts are called "${p.workouts.find((w) => key(w.name) === k)?.name.trim()}". Give each a different name.`);
   }

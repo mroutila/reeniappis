@@ -14,6 +14,7 @@ export function startSession(
   return {
     id: uid(),
     date: now.toISOString(),
+    workoutId: workout.id,
     workoutName: workout.name,
     status: 'draft',
     entries: workout.exercises.map((ex) => {

@@ -1,6 +1,12 @@
 {
   "name": "Marathon prep: strength",
   "unit": "kg",
+  "schedule": {
+    "weekdays": {
+      "wed": "Strength A – dumbbells",
+      "sat": "Strength B – upper body & core"
+    }
+  },
   "workouts": [
     {
       "name": "Strength A – dumbbells",

@@ -76,6 +76,13 @@ function validPlan(v: unknown): boolean {
   );
 }
 
+function validSchedule(v: unknown): boolean {
+  if (!isObj(v)) return false;
+  if (v.type === 'rotation') return Array.isArray(v.order) && v.order.every((x) => typeof x === 'string');
+  if (v.type === 'weekdays') return isObj(v.days) && Object.values(v.days).every((x) => typeof x === 'string');
+  return false;
+}
+
 /** Check a backup file before anything is replaced. Never trusts the file's shape. */
 export function parseBackup(text: string): BackupResult {
   let v: unknown;
@@ -105,6 +112,8 @@ export function parseBackup(text: string): BackupResult {
   };
   // Format 1 has no exercise ids: upgrade it. Format 2 passes through unchanged.
   const plan = (v.plan as Plan | null) ?? null;
+  // A damaged schedule is dropped rather than rejecting the whole backup.
+  if (plan?.schedule !== undefined && !validSchedule(plan.schedule)) delete plan.schedule;
   const m = migrateData({ plans: plan ? [plan] : [], sessions: v.sessions as Session[], overrides });
   return {
     ok: true,
