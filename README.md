@@ -4,7 +4,7 @@ A free, simple gym log. Import your training plan as JSON, log your sets, and th
 
 Runs entirely in the browser. There's no server and no account, and all data stays on your device.
 
-**Status:** milestones M1–M2 from the spec: plan import, workout logging, and the progression engine with manual override. History charts (M3), offline/install/backup (M4) and deploy (M5) come next.
+**Status:** milestones M1–M3 from the spec: plan import and export, workout logging, the progression engine with manual override, workout history (edit, delete) and per-exercise progress charts. Offline support, a home-screen install and backup (M4) are next.
 
 ## Run it
 
@@ -13,7 +13,7 @@ Requires Node.js 20.19+ (or 22.12+).
 ```bash
 npm install
 npm run dev        # opens http://localhost:5173
-npm test           # unit tests: progression engine, plan parser, session helpers
+npm test           # unit tests: progression engine, plan parser, session and history helpers
 npm run build      # type-check + production build into dist/
 ```
 
@@ -67,6 +67,7 @@ src/
     progression.ts   nextWeight(): the progression engine
     plan.ts          plan JSON validation
     session.ts       draft-session helpers
+    history.ts       chart series, measures, axis ticks
     db.ts            IndexedDB via Dexie
   screens/      Train, History, Plan, Settings
   components/   NumInput, Confirm, Badge

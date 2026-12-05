@@ -94,7 +94,7 @@ export function App() {
         {tab === 'train' && (
           <Train data={data} onDraft={onDraft} onOverride={onOverride} reload={reload} goPlan={() => setTab('plan')} />
         )}
-        {tab === 'history' && <History data={data} />}
+        {tab === 'history' && <History data={data} reload={reload} />}
         {tab === 'plan' && <PlanScreen data={data} reload={reload} />}
         {tab === 'settings' && <SettingsScreen data={data} reload={reload} />}
       </main>

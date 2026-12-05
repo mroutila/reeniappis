@@ -1,19 +1,26 @@
+import { useState } from 'preact/hooks';
+import { Confirm } from '../components/Confirm.tsx';
+import { NumInput } from '../components/NumInput.tsx';
 import type { Data } from '../lib/db.ts';
+import { deleteSession, saveSession } from '../lib/db.ts';
+import { toDateInput, withDateInput } from '../lib/history.ts';
 import { isCompleted } from '../lib/progression.ts';
+import { addSet } from '../lib/session.ts';
+import type { Session, SetLog } from '../lib/types.ts';
 import { fmt } from '../lib/util.ts';
+import { Progress } from './Progress.tsx';
 
-/** Read-only session list. Editing, deleting and charts arrive in M3. */
-export function History({ data }: { data: Data }) {
-  const done = data.sessions
-    .filter((s) => s.status === 'done')
-    .sort((a, b) => (a.date < b.date ? 1 : -1));
-  const unit = data.settings.unit;
+type View = 'progress' | 'sessions';
+
+export function History({ data, reload }: { data: Data; reload: () => Promise<unknown> }) {
+  const [view, setView] = useState<View>('progress');
+  const done = data.sessions.filter((s) => s.status === 'done');
 
   if (done.length === 0) {
     return (
       <section class="empty">
         <h2>No workouts yet</h2>
-        <p>Finished workouts show up here.</p>
+        <p>Finished workouts and your progress charts show up here.</p>
       </section>
     );
   }
@@ -21,31 +28,203 @@ export function History({ data }: { data: Data }) {
   return (
     <section>
       <h2 class="h">History</h2>
-      <p class="muted">Charts and editing are coming next.</p>
-      {done.map((s) => (
-        <article class="card" key={s.id}>
-          <div class="card-head">
-            <h3>{s.workoutName}</h3>
-            <span class="muted nowrap">
-              {new Date(s.date).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}
-            </span>
-          </div>
-          <ul class="history-list">
-            {s.entries.map((e, i) => {
-              const sets = e.sets.filter(isCompleted);
-              if (sets.length === 0) return null;
-              return (
-                <li key={i}>
-                  <span>{e.exercise}</span>
-                  <span class="num">
-                    {sets.map((x) => `${fmt(x.weight)}×${x.reps}`).join(', ')} <span class="muted">{unit}</span>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </article>
-      ))}
+      <div class="seg" role="group" aria-label="History view">
+        <button type="button" aria-pressed={view === 'progress'} class={view === 'progress' ? 'on' : ''} onClick={() => setView('progress')}>
+          Progress
+        </button>
+        <button type="button" aria-pressed={view === 'sessions'} class={view === 'sessions' ? 'on' : ''} onClick={() => setView('sessions')}>
+          Workouts ({done.length})
+        </button>
+      </div>
+      {view === 'progress' ? <Progress data={data} /> : <SessionList data={data} reload={reload} />}
     </section>
+  );
+}
+
+function SessionList({ data, reload }: { data: Data; reload: () => Promise<unknown> }) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const unit = data.settings.unit;
+  const done = data.sessions.filter((s) => s.status === 'done').sort((a, b) => (a.date < b.date ? 1 : -1));
+
+  return (
+    <div>
+      <p class="muted">Editing or deleting a workout updates your next suggested weights.</p>
+      {done.map((s) =>
+        editing === s.id ? (
+          <SessionEditor
+            key={s.id}
+            session={s}
+            unit={unit}
+            onCancel={() => setEditing(null)}
+            onSave={async (updated) => {
+              await saveSession(updated);
+              setEditing(null);
+              await reload();
+            }}
+          />
+        ) : (
+          <article class="card" key={s.id}>
+            <div class="card-head">
+              <h3>{s.workoutName}</h3>
+              <span class="muted nowrap">
+                {new Date(s.date).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}
+              </span>
+            </div>
+            <ul class="history-list">
+              {s.entries.map((e, i) => {
+                const sets = e.sets.filter(isCompleted);
+                if (sets.length === 0) return null;
+                return (
+                  <li key={i}>
+                    <span>{e.exercise}</span>
+                    <span class="num">
+                      {sets.map((x) => `${fmt(x.weight)}×${x.reps}`).join(', ')} <span class="muted">{unit}</span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            <div class="row">
+              <button type="button" class="btn ghost" onClick={() => setEditing(s.id)}>
+                Edit
+              </button>
+              <Confirm
+                label="Delete"
+                question="Delete this workout? This can't be undone."
+                confirmLabel="Delete workout"
+                onConfirm={async () => {
+                  await deleteSession(s.id);
+                  await reload();
+                }}
+              />
+            </div>
+          </article>
+        ),
+      )}
+    </div>
+  );
+}
+
+interface EditorProps {
+  session: Session;
+  unit: string;
+  onSave: (s: Session) => void | Promise<void>;
+  onCancel: () => void;
+}
+
+function SessionEditor({ session, unit, onSave, onCancel }: EditorProps) {
+  const [draft, setDraft] = useState<Session>(session);
+  const [saving, setSaving] = useState(false);
+
+  const setSet = (ei: number, si: number, patch: Partial<SetLog>) =>
+    setDraft((d) => ({
+      ...d,
+      entries: d.entries.map((e, i) => (i !== ei ? e : { ...e, sets: e.sets.map((s, j) => (j !== si ? s : { ...s, ...patch })) })),
+    }));
+
+  const removeSet = (ei: number, si: number) =>
+    setDraft((d) => ({
+      ...d,
+      entries: d.entries.map((e, i) => (i !== ei ? e : { ...e, sets: e.sets.filter((_, j) => j !== si) })),
+    }));
+
+  const save = async () => {
+    setSaving(true);
+    // A set can't be done without a rep count.
+    const clean: Session = {
+      ...draft,
+      entries: draft.entries.map((e) => ({ ...e, sets: e.sets.map((s) => (s.reps == null ? { ...s, done: false } : s)) })),
+    };
+    try {
+      await onSave(clean);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <article class="card editing">
+      <div class="card-head">
+        <h3>Edit {session.workoutName}</h3>
+      </div>
+      <label class="field">
+        <span class="muted">Date</span>
+        <input
+          type="date"
+          value={toDateInput(draft.date)}
+          onInput={(e) => {
+            const next = withDateInput(draft.date, e.currentTarget.value);
+            if (next) setDraft((d) => ({ ...d, date: next }));
+          }}
+        />
+      </label>
+
+      {draft.entries.map((entry, ei) => (
+        <div class="edit-entry" key={`${ei}-${entry.exercise}`}>
+          <h4>{entry.exercise}</h4>
+          <div class="sets">
+            <div class="set-row edit head">
+              <span>Set</span>
+              <span>{unit}</span>
+              <span>Reps</span>
+              <span>
+                <span class="sr-only">Done</span>
+              </span>
+              <span>
+                <span class="sr-only">Remove</span>
+              </span>
+            </div>
+            {entry.sets.map((st, si) => (
+              <div class={`set-row edit${st.done ? ' done' : ''}`} key={si}>
+                <span class="set-n">{si + 1}</span>
+                <NumInput
+                  value={st.weight}
+                  label={`${entry.exercise} set ${si + 1} weight`}
+                  onCommit={(v) => {
+                    if (v != null) setSet(ei, si, { weight: v });
+                  }}
+                />
+                <NumInput
+                  value={st.reps}
+                  integer
+                  label={`${entry.exercise} set ${si + 1} reps`}
+                  onCommit={(v) => setSet(ei, si, { reps: v, done: v == null ? false : st.done })}
+                />
+                <button
+                  type="button"
+                  class={`tick${st.done ? ' on' : ''}`}
+                  disabled={st.reps == null}
+                  aria-pressed={st.done}
+                  aria-label={`${entry.exercise} set ${si + 1} done`}
+                  onClick={() => setSet(ei, si, { done: !st.done })}
+                >
+                  ✓
+                </button>
+                <button
+                  type="button"
+                  class="remove"
+                  aria-label={`Remove ${entry.exercise} set ${si + 1}`}
+                  onClick={() => removeSet(ei, si)}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+          <button type="button" class="link" onClick={() => setDraft((d) => addSet(d, ei))}>
+            + Add set
+          </button>
+        </div>
+      ))}
+
+      <div class="row">
+        <button type="button" class="btn" disabled={saving} onClick={save}>
+          Save changes
+        </button>
+        <button type="button" class="btn ghost" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </article>
   );
 }
