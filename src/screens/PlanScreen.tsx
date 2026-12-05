@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { downloadText } from '../lib/backup.ts';
 import type { Data } from '../lib/db.ts';
 import { savePlan } from '../lib/db.ts';
 import { parsePlan, planFileName, planToJson } from '../lib/plan.ts';
@@ -145,14 +146,7 @@ function ExportPlan({ plan }: { plan: Plan }) {
   const fileName = planFileName(plan.name);
 
   const download = () => {
-    const url = URL.createObjectURL(new Blob([planToJson(plan)], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadText(planToJson(plan), fileName);
     setMsg(`Saved ${fileName} to your downloads.`);
   };
 

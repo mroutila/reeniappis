@@ -58,4 +58,6 @@ export interface Settings {
   progressionMode: ProgressionMode;
   /** Optional so settings saved before this field existed still load. */
   theme?: Theme;
+  /** When the last backup was exported (ISO). */
+  lastBackupAt?: string;
 }

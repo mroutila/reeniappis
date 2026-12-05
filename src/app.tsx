@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Data } from './lib/db.ts';
 import { loadAll, requestPersist, saveOverride, saveSession, saveSettings } from './lib/db.ts';
+import { registerServiceWorker } from './lib/pwa.ts';
 import { applyTheme, effectiveTheme, onSystemThemeChange } from './lib/theme.ts';
 import type { Override, Session, Theme } from './lib/types.ts';
 import { History } from './screens/History.tsx';
@@ -21,6 +22,7 @@ export function App() {
   const [tab, setTab] = useState<Tab>('train');
   const [loadError, setLoadError] = useState('');
   const [, setSystemTick] = useState(0);
+  const [applyUpdate, setApplyUpdate] = useState<(() => void) | null>(null);
   const theme: Theme = data?.settings.theme ?? 'system';
 
   useEffect(() => {
@@ -46,6 +48,7 @@ export function App() {
       })
       .catch((e: unknown) => setLoadError(e instanceof Error ? e.message : String(e)));
     void requestPersist();
+    registerServiceWorker((apply) => setApplyUpdate(() => apply));
   }, []);
 
   if (loadError) {
@@ -90,6 +93,14 @@ export function App() {
           {isDark ? <SunIcon /> : <MoonIcon />}
         </button>
       </header>
+      {applyUpdate && (
+        <div class="update" role="status">
+          <span>A new version is ready.</span>
+          <button type="button" class="btn" onClick={applyUpdate}>
+            Reload
+          </button>
+        </div>
+      )}
       <main>
         {tab === 'train' && (
           <Train data={data} onDraft={onDraft} onOverride={onOverride} reload={reload} goPlan={() => setTab('plan')} />

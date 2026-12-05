@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+import type { Backup } from './backup.ts';
 import type { Override, Plan, Session, Settings } from './types.ts';
 
 // Typed with an intersection rather than class fields, so bundlers can't
@@ -61,6 +62,17 @@ export async function finishSession(s: Session): Promise<Session> {
     await db.overrides.bulkDelete(s.entries.map((e) => e.exercise));
   });
   return done;
+}
+
+/** Replace everything on this device with a backup's contents. */
+export async function restoreBackup(b: Backup): Promise<void> {
+  await db.transaction('rw', [db.plans, db.sessions, db.overrides, db.settings], async () => {
+    await Promise.all([db.plans.clear(), db.sessions.clear(), db.overrides.clear(), db.settings.clear()]);
+    if (b.plan) await db.plans.put(b.plan);
+    await db.sessions.bulkPut(b.sessions);
+    await db.overrides.bulkPut(b.overrides);
+    await db.settings.put(b.settings);
+  });
 }
 
 export async function resetAll(): Promise<void> {
