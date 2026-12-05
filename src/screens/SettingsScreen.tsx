@@ -207,7 +207,8 @@ function BackupCard({ data, reload, onExported, onReminder }: BackupProps) {
     await restoreBackup(pending);
     const n = pending.sessions.filter((s) => s.status === 'done').length;
     setPending(null);
-    setMsg(`Backup restored: ${n} workout${n === 1 ? '' : 's'}${pending.plan ? ` and the plan "${pending.plan.name}"` : ''}.`);
+    const k = pending.plans.length;
+    setMsg(`Backup restored: ${n} workout${n === 1 ? '' : 's'} and ${k} plan${k === 1 ? '' : 's'}.`);
     await reload();
   };
 
@@ -256,7 +257,8 @@ function BackupCard({ data, reload, onExported, onReminder }: BackupProps) {
           <p class="muted">
             Backup from {pending.exportedAt ? dateTime(pending.exportedAt) : 'an unknown date'}:{' '}
             {pending.sessions.filter((s) => s.status === 'done').length} workouts
-            {pending.plan ? `, plan "${pending.plan.name}"` : ', no plan'}. Your current {done} workouts will be replaced.
+            , {pending.plans.length} plan{pending.plans.length === 1 ? '' : 's'}. Your current {done} workouts and{' '}
+            {data.plans.length} plan{data.plans.length === 1 ? '' : 's'} will be replaced.
           </p>
           <div class="row">
             <button type="button" class="btn" onClick={restore}>

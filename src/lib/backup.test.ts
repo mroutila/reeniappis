@@ -14,18 +14,33 @@ const settings: Settings = { id: 'settings', unit: 'kg', progressionMode: 'any',
 
 describe('backup', () => {
   it('round-trips everything', () => {
-    const b = makeBackup({ plan, sessions, overrides: [{ exercise: 'bench', weight: 35, setAt: '2026-12-03T00:00:00.000Z' }], settings });
+    const b = makeBackup({ plans: [plan], sessions, overrides: [{ exercise: 'bench', weight: 35, setAt: '2026-12-03T00:00:00.000Z' }], settings });
     const r = parseBackup(JSON.stringify(b));
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.backup.plan).toEqual(plan);
+    expect(r.backup.plans).toEqual([plan]);
     expect(r.backup.sessions).toEqual(sessions);
     expect(r.backup.overrides).toHaveLength(1);
     expect(r.backup.settings).toEqual(settings);
   });
 
+  it('upgrades a format-2 backup (one plan) and keeps the active plan of format 3', () => {
+    const v2 = { app: 'reeniappi', version: 2, exportedAt: '', plan, sessions, overrides: [], settings };
+    const r2 = parseBackup(JSON.stringify(v2));
+    expect(r2.ok && r2.backup.plans.length).toBe(1);
+    const other = { ...plan, id: 'p2', name: 'January' };
+    const v3 = makeBackup({ plans: [plan, other], sessions, overrides: [], settings: { ...settings, activePlanId: 'p2' } });
+    const r3 = parseBackup(JSON.stringify(v3));
+    expect(r3.ok).toBe(true);
+    if (!r3.ok) return;
+    expect(r3.backup.plans.map((p) => p.id)).toEqual(['p1', 'p2']);
+    expect(r3.backup.settings.activePlanId).toBe('p2');
+    const stale = parseBackup(JSON.stringify({ ...v3, settings: { ...settings, activePlanId: 'gone' } }));
+    expect(stale.ok && stale.backup.settings.activePlanId).toBe(undefined);
+  });
+
   it('accepts a backup with no plan', () => {
-    const r = parseBackup(JSON.stringify(makeBackup({ plan: null, sessions: [], overrides: [], settings })));
+    const r = parseBackup(JSON.stringify(makeBackup({ plans: [], sessions: [], overrides: [], settings })));
     expect(r.ok).toBe(true);
   });
 
@@ -37,7 +52,7 @@ describe('backup', () => {
   });
 
   it('rejects damaged workouts and invalid JSON', () => {
-    const bad = makeBackup({ plan, sessions, overrides: [], settings }) as unknown as { sessions: unknown[] };
+    const bad = makeBackup({ plans: [plan], sessions, overrides: [], settings }) as unknown as { sessions: unknown[] };
     bad.sessions = [{ id: 'x', date: 'not a date', workoutName: 'A', status: 'done', entries: [] }];
     const r = parseBackup(JSON.stringify(bad));
     expect(r.ok).toBe(false);
@@ -57,15 +72,15 @@ describe('backup', () => {
     const r = parseBackup(JSON.stringify(v1));
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    const id = r.backup.plan?.workouts[0].exercises[0].id;
+    const id = r.backup.plans[0]?.workouts[0].exercises[0].id;
     expect(typeof id).toBe('string');
     expect(r.backup.sessions[0].entries[0].exerciseId).toBe(id);
     expect(r.backup.overrides[0].exercise).toBe(id);
-    expect(r.backup.version).toBe(2);
+    expect(r.backup.version).toBe(3);
   });
 
   it('rejects a newer format version', () => {
-    const r = parseBackup(JSON.stringify({ ...makeBackup({ plan, sessions, overrides: [], settings }), version: 3 }));
+    const r = parseBackup(JSON.stringify({ ...makeBackup({ plans: [plan], sessions, overrides: [], settings }), version: 4 }));
     expect(r.ok).toBe(false);
   });
 
@@ -109,7 +124,7 @@ describe('backup reminder', () => {
   });
 
   it('stamps the backup with its own time', () => {
-    const text = backupJson({ plan: null, sessions: [], overrides: [], settings: base }, now);
+    const text = backupJson({ plans: [], sessions: [], overrides: [], settings: base }, now);
     expect(JSON.parse(text).settings.lastBackupAt).toBe(now.toISOString());
   });
 });

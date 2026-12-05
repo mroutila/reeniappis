@@ -17,13 +17,18 @@ interface Props {
   isNew: boolean;
   /** Exercises from workout history (lower-cased name → id), for suggestions and history linking. */
   history: Map<string, KnownExercise>;
-  onSave: (plan: Plan) => Promise<void>;
+  /** New plans only: show "Make this my active plan", starting ticked or not. */
+  activateDefault?: boolean;
+  /** False while a workout is in progress: the active plan can't change then. */
+  canActivate?: boolean;
+  onSave: (plan: Plan, activate: boolean) => Promise<void>;
   onCancel: () => void;
 }
 
 const slotKey = (wid: string, index: number) => `${wid}:${index}`;
 
-export function PlanEditor({ initial, isNew, history, onSave, onCancel }: Props) {
+export function PlanEditor({ initial, isNew, history, activateDefault, canActivate = true, onSave, onCancel }: Props) {
+  const [activate, setActivate] = useState(canActivate && (activateDefault ?? false));
   const [plan, setPlan] = useState<Plan>(initial);
   // Ids of exercises added in this session: they may still join an existing exercise's history by name.
   const [fresh, setFresh] = useState<Set<string>>(new Set());
@@ -70,7 +75,7 @@ export function PlanEditor({ initial, isNew, history, onSave, onCancel }: Props)
     }
     setSaving(true);
     try {
-      await onSave(linked);
+      await onSave(linked, canActivate && activate);
     } finally {
       setSaving(false);
     }
@@ -167,10 +172,18 @@ export function PlanEditor({ initial, isNew, history, onSave, onCancel }: Props)
       )}
 
       <div class="finish">
+        {activateDefault !== undefined && (
+          <label class="check">
+            <input type="checkbox" checked={activate} disabled={!canActivate} onChange={(e) => setActivate(e.currentTarget.checked)} />
+            <span>
+              Make this my active plan
+              {!canActivate && <span class="muted"> (finish the workout in progress first)</span>}
+            </span>
+          </label>
+        )}
         <button type="button" class="btn big" disabled={saving} onClick={save}>
-          {isNew ? 'Save and use this plan' : 'Save plan'}
+          {isNew ? (activate ? 'Save and use this plan' : 'Save plan') : 'Save plan'}
         </button>
-        {isNew && <p class="muted center">Saving replaces your current plan. Your workout history is kept.</p>}
         {dirty ? (
           <Confirm label="Discard changes" question="Discard your changes to this plan?" confirmLabel="Discard" onConfirm={onCancel} />
         ) : (

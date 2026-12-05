@@ -16,7 +16,8 @@ const key = (name: string) => name.trim().toLowerCase();
  * names; within history the latest session's name wins. Used for suggestions and for linking a
  * newly added exercise to its existing history.
  */
-export function knownExercises(plan: Plan | null, sessions: Session[]): Map<string, KnownExercise> {
+export function knownExercises(plan: Plan | Plan[] | null, sessions: Session[]): Map<string, KnownExercise> {
+  const plans = plan === null ? [] : Array.isArray(plan) ? plan : [plan];
   const out = new Map<string, KnownExercise>();
   const sorted = [...sessions].filter((s) => s.status === 'done').sort((a, b) => (a.date < b.date ? -1 : 1));
   for (const s of sorted) {
@@ -24,8 +25,10 @@ export function knownExercises(plan: Plan | null, sessions: Session[]): Map<stri
       if (e.exerciseId && e.exercise.trim()) out.set(key(e.exercise), { id: e.exerciseId, name: e.exercise });
     }
   }
-  for (const w of plan?.workouts ?? []) {
-    for (const x of w.exercises) if (x.name.trim()) out.set(key(x.name), { id: x.id, name: x.name });
+  for (const p of plans) {
+    for (const w of p.workouts) {
+      for (const x of w.exercises) if (x.name.trim()) out.set(key(x.name), { id: x.id, name: x.name });
+    }
   }
   return out;
 }

@@ -4,10 +4,10 @@ import type { Override, Plan, Session, Settings } from './types.ts';
 /** Everything the app stores, in one file. Version bumps when the shape changes. */
 export interface Backup {
   app: 'reeniappi';
-  /** 1 = before exercise ids (upgraded on import), 2 = current. */
-  version: 2;
+  /** 1 = before exercise ids, 2 = one plan (both upgraded on import), 3 = all plans. */
+  version: 3;
   exportedAt: string;
-  plan: Plan | null;
+  plans: Plan[];
   sessions: Session[];
   overrides: Override[];
   settings: Settings;
@@ -16,14 +16,14 @@ export interface Backup {
 export type BackupResult = { ok: true; backup: Backup } | { ok: false; error: string };
 
 export function makeBackup(
-  data: { plan: Plan | null; sessions: Session[]; overrides: Override[]; settings: Settings },
+  data: { plans: Plan[]; sessions: Session[]; overrides: Override[]; settings: Settings },
   now: Date = new Date(),
 ): Backup {
   return {
     app: 'reeniappi',
-    version: 2,
+    version: 3,
     exportedAt: now.toISOString(),
-    plan: data.plan,
+    plans: data.plans,
     sessions: data.sessions,
     overrides: data.overrides,
     settings: data.settings,
@@ -94,10 +94,12 @@ export function parseBackup(text: string): BackupResult {
   if (!isObj(v) || v.app !== 'reeniappi') {
     return { ok: false, error: "This isn't a Reeniäppi backup. To load a training plan, use the Plan tab." };
   }
-  if (v.version !== 1 && v.version !== 2) {
+  if (v.version !== 1 && v.version !== 2 && v.version !== 3) {
     return { ok: false, error: `This backup is from a newer version of the app (format ${String(v.version)}).` };
   }
-  if (v.plan !== null && !validPlan(v.plan)) return { ok: false, error: 'The plan in this backup is damaged.' };
+  // Formats 1–2 hold one plan; format 3 holds all of them.
+  const rawPlans: unknown[] = v.version === 3 ? (Array.isArray(v.plans) ? v.plans : [null]) : v.plan == null ? [] : [v.plan];
+  if (!rawPlans.every(validPlan)) return { ok: false, error: 'A plan in this backup is damaged.' };
   if (!Array.isArray(v.sessions) || !v.sessions.every(validSession)) return { ok: false, error: 'The workouts in this backup are damaged.' };
   const overrides = Array.isArray(v.overrides)
     ? v.overrides.filter((o): o is Override => isObj(o) && typeof o.exercise === 'string' && isNum(o.weight) && typeof o.setAt === 'string')
@@ -113,18 +115,19 @@ export function parseBackup(text: string): BackupResult {
       ? { backupReminderDays: s.backupReminderDays }
       : {}),
   };
-  // Format 1 has no exercise ids: upgrade it. Format 2 passes through unchanged.
-  const plan = (v.plan as Plan | null) ?? null;
+  // Older formats lack ids and types: migrateData fills them in and leaves current data alone.
+  const plans = rawPlans as Plan[];
   // A damaged schedule is dropped rather than rejecting the whole backup.
-  if (plan?.schedule !== undefined && !validSchedule(plan.schedule)) delete plan.schedule;
-  const m = migrateData({ plans: plan ? [plan] : [], sessions: v.sessions as Session[], overrides });
+  for (const p of plans) if (p.schedule !== undefined && !validSchedule(p.schedule)) delete p.schedule;
+  const m = migrateData({ plans, sessions: v.sessions as Session[], overrides });
+  if (typeof s.activePlanId === 'string' && m.plans.some((p) => p.id === s.activePlanId)) settings.activePlanId = s.activePlanId;
   return {
     ok: true,
     backup: {
       app: 'reeniappi',
-      version: 2,
+      version: 3,
       exportedAt: typeof v.exportedAt === 'string' ? v.exportedAt : '',
-      plan: m.plans[0] ?? null,
+      plans: m.plans,
       sessions: m.sessions,
       overrides: m.overrides,
       settings,
@@ -175,7 +178,7 @@ export function backupDue(settings: Settings, sessions: Session[], now: Date = n
 
 /** The backup file's contents, stamped with the time it's made. */
 export function backupJson(
-  data: { plan: Plan | null; sessions: Session[]; overrides: Override[]; settings: Settings },
+  data: { plans: Plan[]; sessions: Session[]; overrides: Override[]; settings: Settings },
   now: Date = new Date(),
 ): string {
   const at = now.toISOString();

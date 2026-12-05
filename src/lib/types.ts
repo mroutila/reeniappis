@@ -89,4 +89,6 @@ export interface Settings {
   backupReminderDays?: number;
   /** "Later" on the reminder hides it until this time (ISO). */
   backupSnoozedUntil?: string;
+  /** The plan Train uses. Missing = the newest plan. */
+  activePlanId?: string;
 }

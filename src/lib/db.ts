@@ -1,6 +1,7 @@
 import Dexie, { type Table, type Transaction } from 'dexie';
 import type { Backup } from './backup.ts';
 import { migrateData } from './migrate.ts';
+import { activeAfterDelete, activePlan } from './plans.ts';
 import type { Override, Plan, Session, Settings } from './types.ts';
 
 // Typed with an intersection rather than class fields, so bundlers can't
@@ -39,7 +40,10 @@ db.version(3).stores(SCHEMA).upgrade(upgrade);
 export const DEFAULT_SETTINGS: Settings = { id: 'settings', unit: 'kg', progressionMode: 'any', theme: 'system' };
 
 export interface Data {
+  /** The active plan (what Train uses). */
   plan: Plan | null;
+  /** Every saved plan. */
+  plans: Plan[];
   sessions: Session[];
   overrides: Override[];
   settings: Settings;
@@ -52,17 +56,36 @@ export async function loadAll(): Promise<Data> {
     db.overrides.toArray(),
     db.settings.get('settings'),
   ]);
-  plans.sort((a, b) => (a.importedAt < b.importedAt ? 1 : -1));
-  return { plan: plans[0] ?? null, sessions, overrides, settings: settings ?? DEFAULT_SETTINGS };
+  const s = settings ?? DEFAULT_SETTINGS;
+  return { plan: activePlan(plans, s.activePlanId), plans, sessions, overrides, settings: s };
 }
 
-/** Replace the current plan. History is kept; it links to exercises by name. */
-export async function savePlan(plan: Plan): Promise<void> {
+/** Add or update a plan. With `activate`, it becomes the plan Train uses. History is shared by all plans. */
+export async function savePlan(plan: Plan, activate = true): Promise<void> {
   await db.transaction('rw', db.plans, db.settings, async () => {
-    await db.plans.clear();
     await db.plans.put(plan);
+    if (activate) {
+      const s = (await db.settings.get('settings')) ?? DEFAULT_SETTINGS;
+      await db.settings.put({ ...s, unit: plan.unit, activePlanId: plan.id });
+    }
+  });
+}
+
+export async function setActivePlan(plan: Plan): Promise<void> {
+  const s = (await db.settings.get('settings')) ?? DEFAULT_SETTINGS;
+  await db.settings.put({ ...s, unit: plan.unit, activePlanId: plan.id });
+}
+
+/** Delete a plan (workout history stays). If it was active, the newest remaining plan takes over. */
+export async function deletePlan(id: string): Promise<void> {
+  await db.transaction('rw', db.plans, db.settings, async () => {
+    const plans = await db.plans.toArray();
     const s = (await db.settings.get('settings')) ?? DEFAULT_SETTINGS;
-    await db.settings.put({ ...s, unit: plan.unit });
+    const next = activeAfterDelete(plans, id, s.activePlanId);
+    await db.plans.delete(id);
+    const nextPlan = plans.find((p) => p.id === next);
+    const { activePlanId: _old, ...rest } = s;
+    await db.settings.put(nextPlan ? { ...rest, activePlanId: nextPlan.id, unit: nextPlan.unit } : rest);
   });
 }
 
@@ -85,7 +108,7 @@ export async function finishSession(s: Session): Promise<Session> {
 export async function restoreBackup(b: Backup): Promise<void> {
   await db.transaction('rw', [db.plans, db.sessions, db.overrides, db.settings], async () => {
     await Promise.all([db.plans.clear(), db.sessions.clear(), db.overrides.clear(), db.settings.clear()]);
-    if (b.plan) await db.plans.put(b.plan);
+    await db.plans.bulkPut(b.plans);
     await db.sessions.bulkPut(b.sessions);
     await db.overrides.bulkPut(b.overrides);
     await db.settings.put(b.settings);

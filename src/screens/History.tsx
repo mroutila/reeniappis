@@ -49,7 +49,7 @@ function SessionList({ data, reload }: { data: Data; reload: () => Promise<unkno
   // Show today's name for exercises renamed since they were logged.
   const currentName = new Map<string, string>();
   const kindOf = new Map<string, ExerciseKind>();
-  for (const w of data.plan?.workouts ?? []) {
+  for (const w of [...data.plans.filter((p) => p.id !== data.plan?.id), ...(data.plan ? [data.plan] : [])].flatMap((p) => p.workouts)) {
     for (const x of w.exercises) {
       currentName.set(x.id, x.name);
       kindOf.set(x.id, x.kind);

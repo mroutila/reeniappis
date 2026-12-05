@@ -25,7 +25,8 @@ export function Progress({ data }: { data: Data }) {
 
   const current = exercises.find((x) => x.id === exId) ?? exercises[0];
   const series = exerciseSeries(current, data.sessions);
-  const kind = data.plan?.workouts.flatMap((w) => w.exercises).find((x) => x.id === current.id)?.kind;
+  const allExercises = [data.plan, ...data.plans].flatMap((p) => p?.workouts ?? []).flatMap((w) => w.exercises);
+  const kind = allExercises.find((x) => x.id === current.id)?.kind;
   const available = measuresFor(series, kind);
   const m = available.includes(measure) ? measure : available[0];
   const meta = measureMeta(m, kind);

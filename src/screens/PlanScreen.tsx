@@ -1,38 +1,48 @@
 import { useState } from 'preact/hooks';
+import { Confirm } from '../components/Confirm.tsx';
 import { downloadText } from '../lib/backup.ts';
 import type { Data } from '../lib/db.ts';
-import { savePlan } from '../lib/db.ts';
+import { deletePlan, savePlan, setActivePlan } from '../lib/db.ts';
+import { rangeLabel, weightLabel } from '../lib/kind.ts';
 import { parsePlan, planFileName, planToJson } from '../lib/plan.ts';
 import { knownExercises, knownIdMap, newPlan } from '../lib/planEdit.ts';
+import { duplicatePlan, sortPlans } from '../lib/plans.ts';
 import { samplePlan } from '../lib/samplePlan.ts';
-import type { Plan } from '../lib/types.ts';
-import { rangeLabel, weightLabel } from '../lib/kind.ts';
 import { scheduleSummary } from '../lib/schedule.ts';
+import type { Plan } from '../lib/types.ts';
 import { fmt } from '../lib/util.ts';
 import { PlanEditor } from './PlanEditor.tsx';
+
+interface Editing {
+  plan: Plan;
+  isNew: boolean;
+  /** For new plans: whether "Make this my active plan" starts ticked. */
+  activate: boolean;
+}
 
 export function PlanScreen({ data, reload }: { data: Data; reload: () => Promise<unknown> }) {
   const [text, setText] = useState('');
   const [errors, setErrors] = useState<string[]>([]);
   const [msg, setMsg] = useState('');
-  const [editing, setEditing] = useState<{ plan: Plan; isNew: boolean } | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
   const hasDraft = data.sessions.some((s) => s.status === 'draft');
   const { plan } = data;
+  const others = sortPlans(data.plans, plan?.id).filter((p) => p.id !== plan?.id);
 
   const doImport = async (input: unknown) => {
     setMsg('');
-    // Names you've logged before keep their ids, so re-importing a plan keeps its charts.
-    const r = parsePlan(input, new Date(), knownIdMap(knownExercises(plan, data.sessions)));
+    // Names you've logged before keep their ids, so a re-imported plan keeps its charts.
+    const r = parsePlan(input, new Date(), knownIdMap(knownExercises(data.plans, data.sessions)));
     if (!r.ok) {
       setErrors(r.errors);
       return;
     }
     setErrors([]);
-    await savePlan(r.plan);
+    await savePlan(r.plan, true);
     await reload();
     setText('');
     const n = r.plan.workouts.length;
-    setMsg(`Imported "${r.plan.name}" with ${n} workout${n === 1 ? '' : 's'}.`);
+    setMsg(`Imported "${r.plan.name}" with ${n} workout${n === 1 ? '' : 's'}. It's now your active plan.`);
   };
 
   const onFile = async (e: Event) => {
@@ -45,19 +55,38 @@ export function PlanScreen({ data, reload }: { data: Data; reload: () => Promise
     await doImport(content);
   };
 
+  const use = async (p: Plan) => {
+    await setActivePlan(p);
+    await reload();
+    setMsg(`"${p.name}" is now your active plan.`);
+  };
+
+  const remove = async (p: Plan) => {
+    await deletePlan(p.id);
+    await reload();
+    setMsg(`Deleted "${p.name}". Your workout history is kept.`);
+  };
+
   if (editing) {
     return (
       <PlanEditor
         initial={editing.plan}
         isNew={editing.isNew}
-        history={knownExercises(null, data.sessions)}
+        activateDefault={editing.isNew ? editing.activate : undefined}
+        canActivate={!hasDraft}
+        history={knownExercises(data.plans.filter((p) => p.id !== editing.plan.id), data.sessions)}
         onCancel={() => setEditing(null)}
-        onSave={async (p) => {
-          await savePlan(editing.isNew ? { ...p, importedAt: new Date().toISOString() } : p);
+        onSave={async (p, activate) => {
+          const saved = editing.isNew ? { ...p, importedAt: new Date().toISOString() } : p;
+          await savePlan(saved, editing.isNew ? activate : p.id === plan?.id);
           await reload();
           setEditing(null);
           setErrors([]);
-          setMsg(editing.isNew ? `Created "${p.name}".` : `Saved "${p.name}".`);
+          setMsg(
+            editing.isNew
+              ? `Created "${p.name}"${activate ? ". It's now your active plan." : '. Tap "Use this plan" when you want to switch.'}`
+              : `Saved "${p.name}".`,
+          );
         }}
       />
     );
@@ -65,76 +94,100 @@ export function PlanScreen({ data, reload }: { data: Data; reload: () => Promise
 
   return (
     <section>
-      <h2 class="h">Plan</h2>
+      <h2 class="h">Plans</h2>
 
-      {hasDraft && <p class="notice">Finish or discard the workout in progress before changing the plan.</p>}
+      {hasDraft && (
+        <p class="notice">A workout is in progress: finish or discard it before changing or switching the active plan.</p>
+      )}
       {msg && (
         <p class="ok" role="status">
           ✓ {msg}
         </p>
       )}
+
       {plan && (
-        <article class="card">
-          <h3>Current plan: {plan.name}</h3>
-          <p class="muted">Imported {new Date(plan.importedAt).toLocaleDateString()}</p>
+        <article class="card featured">
+          <p class="eyebrow">Active plan</p>
+          <h2 class="h">{plan.name}</h2>
           <p>{scheduleSummary(plan)}</p>
           <div class="row">
-            <button type="button" class="btn" disabled={hasDraft} onClick={() => setEditing({ plan, isNew: false })}>
-              Edit plan
+            <button type="button" class="btn" disabled={hasDraft} onClick={() => setEditing({ plan, isNew: false, activate: true })}>
+              Edit
+            </button>
+            <button
+              type="button"
+              class="btn ghost"
+              onClick={() => setEditing({ plan: duplicatePlan(plan), isNew: true, activate: false })}
+            >
+              Duplicate
             </button>
           </div>
           <ExportPlan plan={plan} />
-          {plan.workouts.map((w) => (
-            <div key={w.id} class="plan-day">
-              <h4>{w.name}</h4>
-              {w.notes && <p class="muted">{w.notes}</p>}
-              <table class="plan-table">
-                <thead>
-                  <tr>
-                    <th>Exercise</th>
-                    <th class="r">Sets × reps</th>
-                    <th class="r">Start</th>
-                    <th class="r">+ per step</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {w.exercises.map((ex) => (
-                    <tr key={`${ex.id}-${ex.name}`}>
-                      <td>
-                        {ex.name}
-                        {ex.notes && <span class="muted note-line">{ex.notes}</span>}
-                      </td>
-                      <td class="r nowrap">
-                        {ex.sets} × {rangeLabel(ex)}
-                      </td>
-                      <td class="r nowrap">{weightLabel(ex.start, ex.kind, plan.unit)}</td>
-                      <td class="r nowrap">{ex.increment === 0 ? '—' : `${fmt(ex.increment)} ${plan.unit}`}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ))}
+          <PlanDetails plan={plan} />
+          {!hasDraft && (
+            <Confirm
+              label="Delete plan"
+              question={`Delete "${plan.name}"?${others.length ? ` "${others[0].name}" becomes your active plan.` : ''} Your workout history is kept.`}
+              confirmLabel="Delete plan"
+              onConfirm={() => remove(plan)}
+            />
+          )}
         </article>
       )}
 
+      {others.length > 0 && <h3 class="section-title">Other plans</h3>}
+      {others.map((p) => (
+        <article class="card" key={p.id}>
+          <div class="card-head">
+            <h3>{p.name}</h3>
+            <span class="muted nowrap">
+              {p.workouts.length} workout{p.workouts.length === 1 ? '' : 's'}
+            </span>
+          </div>
+          <p class="muted">{scheduleSummary(p)}</p>
+          <div class="row">
+            <button type="button" class="btn" disabled={hasDraft} onClick={() => use(p)}>
+              Use this plan
+            </button>
+            <button type="button" class="btn ghost" onClick={() => setEditing({ plan: p, isNew: false, activate: false })}>
+              Edit
+            </button>
+            <button type="button" class="btn ghost" onClick={() => setEditing({ plan: duplicatePlan(p), isNew: true, activate: false })}>
+              Duplicate
+            </button>
+          </div>
+          <details>
+            <summary>Show exercises</summary>
+            <PlanDetails plan={p} />
+          </details>
+          <ExportPlan plan={p} />
+          <Confirm
+            label="Delete plan"
+            question={`Delete "${p.name}"? Your workout history is kept.`}
+            confirmLabel="Delete plan"
+            onConfirm={() => remove(p)}
+          />
+        </article>
+      ))}
+
       <article class="card">
-        <h3>{plan ? 'New plan' : 'Get started'}</h3>
-        <p class="muted">Build a plan here, or import one as JSON (for example one written with an AI).</p>
+        <h3>{plan ? 'Add a plan' : 'Get started'}</h3>
+        <p class="muted">
+          Build a plan here, or import one as JSON (for example one written with an AI). You can keep several plans, e.g.
+          one per training block, and switch between them; your history and charts are shared.
+        </p>
         <button
           type="button"
           class="btn"
-          disabled={hasDraft}
-          onClick={() => setEditing({ plan: newPlan(data.settings.unit), isNew: true })}
+          onClick={() => setEditing({ plan: newPlan(data.settings.unit), isNew: true, activate: !hasDraft })}
         >
           Create a plan
         </button>
         <h4 class="sub">Import JSON</h4>
         <p class="muted">
-          Choose a JSON file, or paste the JSON below. Importing replaces the current plan; your workout history is
-          kept.
+          Choose a JSON file, or paste the JSON below. The plan is added to your plans and becomes the active one.
         </p>
-        <label class={`btn file${hasDraft ? ' disabled' : ''}`}>
+        <label class={`btn ghost file${hasDraft ? ' disabled' : ''}`}>
           Choose file…
           <input type="file" accept=".json,application/json,text/plain" disabled={hasDraft} onChange={onFile} />
         </label>
@@ -181,12 +234,50 @@ export function PlanScreen({ data, reload }: { data: Data; reload: () => Promise
           <pre>{JSON.stringify(samplePlan, null, 2)}</pre>
         </details>
       </article>
-
     </section>
   );
 }
 
-/** Export the current plan in the import format: as a file, or copied to the clipboard. */
+/** Each workout's exercises as a compact table. */
+function PlanDetails({ plan }: { plan: Plan }) {
+  return (
+    <>
+      {plan.workouts.map((w) => (
+        <div key={w.id} class="plan-day">
+          <h4>{w.name}</h4>
+          {w.notes && <p class="muted">{w.notes}</p>}
+          <table class="plan-table">
+            <thead>
+              <tr>
+                <th>Exercise</th>
+                <th class="r">Sets × reps</th>
+                <th class="r">Start</th>
+                <th class="r">+ per step</th>
+              </tr>
+            </thead>
+            <tbody>
+              {w.exercises.map((ex, i) => (
+                <tr key={`${i}-${ex.id}`}>
+                  <td>
+                    {ex.name}
+                    {ex.notes && <span class="muted note-line">{ex.notes}</span>}
+                  </td>
+                  <td class="r nowrap">
+                    {ex.sets} × {rangeLabel(ex)}
+                  </td>
+                  <td class="r nowrap">{weightLabel(ex.start, ex.kind, plan.unit)}</td>
+                  <td class="r nowrap">{ex.increment === 0 ? '—' : `${fmt(ex.increment)} ${plan.unit}`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Export a plan in the import format: as a file, or copied to the clipboard. */
 function ExportPlan({ plan }: { plan: Plan }) {
   const [msg, setMsg] = useState('');
   const fileName = planFileName(plan.name);
@@ -208,8 +299,8 @@ function ExportPlan({ plan }: { plan: Plan }) {
   return (
     <div class="export">
       <div class="row">
-        <button type="button" class="btn" onClick={download}>
-          Export plan
+        <button type="button" class="btn ghost" onClick={download}>
+          Export
         </button>
         <button type="button" class="btn ghost" onClick={copy}>
           Copy JSON
