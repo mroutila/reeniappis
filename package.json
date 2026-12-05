@@ -1,0 +1,24 @@
+{
+  "name": "reeniappi",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Free, offline-friendly gym training log with plan import and automatic weight progression.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "dexie": "^4.0.11",
+    "preact": "^10.26.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.2",
+    "typescript": "^5.8.3",
+    "vite": "^7.0.0",
+    "vitest": "^3.2.4"
+  }
+}

@@ -1,0 +1,222 @@
+/* Palette from the spec: French Blue, Periwinkle (light and mid), Pale Slate, Azure Mist.
+   French Blue carries text in light mode; Lavender (light Periwinkle) carries it in dark mode.
+   Text on mid Periwinkle uses --deep, a darker French Blue: plain French Blue there is only 4.2:1. */
+:root {
+  --french-blue: #424874;
+  --lavender: #dcd6f7;
+  --periwinkle: #a6b1e1;
+  --pale-slate: #cacfd6;
+  --azure-mist: #d6e5e3;
+  --deep: #353a5d;
+
+  --bg: var(--lavender);
+  --card: color-mix(in srgb, var(--lavender) 35%, #fff);
+  --ink: var(--french-blue);
+  --muted: color-mix(in srgb, var(--french-blue) 90%, var(--lavender));
+  --line: color-mix(in srgb, var(--french-blue) 22%, transparent);
+  --accent: var(--french-blue);
+  --on-accent: var(--lavender);
+  --hi: var(--periwinkle);
+  --on-hi: var(--deep);
+  --ok: var(--azure-mist);
+  --on-ok: var(--french-blue);
+  --field: #fff;
+  --nav: var(--french-blue);
+
+  color-scheme: light;
+  font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+:root[data-theme='dark'] {
+  --bg: var(--french-blue);
+  --card: color-mix(in srgb, var(--french-blue) 80%, #000);
+  --ink: var(--lavender);
+  --muted: color-mix(in srgb, var(--lavender) 80%, var(--french-blue));
+  --line: color-mix(in srgb, var(--lavender) 20%, transparent);
+  --accent: var(--periwinkle);
+  --on-accent: var(--deep);
+  --field: color-mix(in srgb, var(--french-blue) 70%, #000);
+  --nav: color-mix(in srgb, var(--french-blue) 70%, #000);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: var(--french-blue);
+    --card: color-mix(in srgb, var(--french-blue) 80%, #000);
+    --ink: var(--lavender);
+    --muted: color-mix(in srgb, var(--lavender) 80%, var(--french-blue));
+    --line: color-mix(in srgb, var(--lavender) 20%, transparent);
+    --accent: var(--periwinkle);
+    --on-accent: var(--deep);
+    --field: color-mix(in srgb, var(--french-blue) 70%, #000);
+    --nav: color-mix(in srgb, var(--french-blue) 70%, #000);
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); }
+h1, h2, h3, h4 { margin: 0; line-height: 1.2; }
+p { margin: 0.4rem 0; }
+code, pre { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.9em; }
+pre { overflow-x: auto; background: var(--field); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+
+.app {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 16px calc(88px + env(safe-area-inset-bottom));
+  min-height: 100vh;
+}
+.loading { padding-top: 40vh; text-align: center; }
+
+.top {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding: calc(16px + env(safe-area-inset-top)) 0 12px;
+}
+.top h1 { font-size: 1.35rem; letter-spacing: -0.01em; }
+.plan-name { flex: 1; text-align: right; color: var(--muted); font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top { align-items: center; }
+.theme-btn {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: 10px;
+  border: 1.5px solid var(--line); background: transparent; color: var(--ink); cursor: pointer;
+}
+.theme-btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+.h { font-size: 1.5rem; margin: 8px 0 12px; }
+.muted { color: var(--muted); font-size: 0.875rem; }
+.center { text-align: center; }
+.nowrap { white-space: nowrap; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.card h3 { font-size: 1.1rem; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.card-done { border-color: color-mix(in srgb, var(--azure-mist) 45%, var(--french-blue)); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 0 18px;
+  border: 0; border-radius: 10px;
+  background: var(--accent); color: var(--on-accent);
+  font: inherit; font-weight: 650; cursor: pointer;
+}
+.btn.big { width: 100%; min-height: 52px; font-size: 1.05rem; }
+.btn.ghost { background: transparent; color: var(--ink); border: 1.5px solid var(--line); }
+.btn:disabled, .btn.disabled { opacity: 0.45; cursor: not-allowed; }
+.btn:focus-visible, .tick:focus-visible, .sug-w:focus-visible, .link:focus-visible, .tabs button:focus-visible,
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--ink); outline-offset: 2px;
+}
+/* The tab bar is dark in both themes, so its focus ring is light. */
+.tabs button:focus-visible { outline-color: var(--lavender); }
+.btn.file { position: relative; overflow: hidden; margin: 8px 0; }
+.btn.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.link { background: none; border: 0; color: var(--ink); font: inherit; font-weight: 600; padding: 10px 0 0; min-height: 44px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+input, select, textarea {
+  font: inherit; font-size: 16px; color: var(--ink);
+  background: var(--field); border: 1.5px solid var(--line); border-radius: 10px;
+}
+select { min-height: 44px; padding: 0 12px; }
+textarea { width: 100%; padding: 10px 12px; margin-top: 8px; resize: vertical; }
+.num-in { width: 100%; min-height: 44px; padding: 0 10px; text-align: right; font-variant-numeric: tabular-nums; }
+.num-in.invalid { border: 2px dashed var(--ink); }
+
+/* Workout list */
+.preview, .history-list { list-style: none; margin: 0; padding: 0; }
+.preview li, .history-list li {
+  display: flex; justify-content: space-between; gap: 12px;
+  padding: 8px 0; border-top: 1px solid var(--line);
+}
+.preview .nowrap { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Suggestion */
+.sug { margin: 4px 0 10px; }
+.sug-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sug-w {
+  font: inherit; font-size: 1.6rem; font-weight: 750; font-variant-numeric: tabular-nums;
+  color: var(--ink); background: none; border: 0; border-bottom: 2px dashed var(--line);
+  padding: 0 2px; min-height: 44px; cursor: pointer;
+}
+.badge {
+  display: inline-flex; align-items: center; gap: 2px;
+  background: var(--accent); color: var(--on-accent);
+  font-size: 0.8rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+}
+.tag { background: var(--hi); color: var(--on-hi); font-size: 0.8rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+.reason { color: var(--muted); font-size: 0.875rem; margin: 0; }
+.override { background: color-mix(in srgb, var(--periwinkle) 35%, transparent); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+.override .num-in { width: 120px; }
+
+/* Sets grid */
+.sets { display: grid; gap: 6px; }
+.set-row { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) minmax(0, 1fr) 48px; gap: 8px; align-items: center; }
+.set-row.head { color: var(--muted); font-size: 0.8rem; }
+.set-row.head span:nth-child(2), .set-row.head span:nth-child(3) { text-align: right; padding-right: 10px; }
+.set-n { font-weight: 700; text-align: center; color: var(--muted); }
+.tick {
+  width: 48px; height: 44px; border-radius: 10px;
+  border: 1.5px solid var(--line); background: transparent; color: var(--muted);
+  font-size: 1.2rem; font-weight: 800; cursor: pointer;
+}
+.tick:disabled { opacity: 0.35; cursor: not-allowed; }
+.tick.on { background: var(--ok); border-color: var(--on-ok); color: var(--on-ok); }
+.set-row.done .num-in { background: color-mix(in srgb, var(--azure-mist) 45%, var(--field)); }
+
+.finish { display: grid; gap: 8px; margin: 20px 0 8px; }
+.confirm { border: 2px solid var(--ink); border-radius: 12px; padding: 12px; }
+
+.session-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+
+/* Plan screen */
+.errors { border: 2px solid var(--ink); border-radius: 10px; padding: 10px 14px; margin-top: 12px; }
+.errors ul { margin: 6px 0 0; padding-left: 1.2rem; }
+.ok { background: var(--ok); color: var(--on-ok); border-radius: 10px; padding: 10px 14px; margin-top: 12px; font-weight: 600; }
+.notice { background: var(--hi); color: var(--on-hi); border-radius: 10px; padding: 10px 14px; }
+details { margin-top: 14px; }
+summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+.export { margin: 4px 0 6px; }
+.plan-day { margin-top: 14px; }
+.plan-day h4 { margin-bottom: 4px; }
+.plan-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.plan-table th { text-align: left; color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+.plan-table th, .plan-table td { padding: 6px 4px; border-top: 1px solid var(--line); }
+.plan-table .r { text-align: right; }
+
+/* Settings */
+.radios { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.radios label { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; cursor: pointer; }
+.radios input { width: 22px; height: 22px; margin-top: 2px; accent-color: var(--ink); }
+
+.empty { text-align: center; padding: 18vh 12px 0; }
+.empty h2 { font-size: 1.5rem; margin-bottom: 6px; }
+.empty .btn { margin-top: 16px; max-width: 320px; }
+
+/* Bottom tabs */
+.tabs {
+  position: fixed; left: 0; right: 0; bottom: 0;
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  background: var(--nav);
+  border-top: 1px solid color-mix(in srgb, var(--lavender) 20%, transparent);
+  padding: 6px max(8px, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom));
+}
+.tabs button {
+  min-height: 48px; border: 0; border-radius: 10px; background: transparent;
+  color: var(--lavender); font: inherit; font-weight: 600; cursor: pointer;
+}
+.tabs button.active { background: var(--hi); color: var(--on-hi); }
+
+@media (max-width: 380px) {
+  .set-row { grid-template-columns: 1.6rem minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 6px; }
+  .tick { width: 44px; }
+}

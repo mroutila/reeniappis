@@ -1,0 +1,283 @@
+import { useState } from 'preact/hooks';
+import { Badge } from '../components/Badge.tsx';
+import { Confirm } from '../components/Confirm.tsx';
+import { NumInput } from '../components/NumInput.tsx';
+import type { Data } from '../lib/db.ts';
+import { deleteSession, finishSession } from '../lib/db.ts';
+import { nextWeight, type Suggestion } from '../lib/progression.ts';
+import { addSet, applyWeightToOpenSets, startSession } from '../lib/session.ts';
+import type { Entry, Exercise, Override, Plan, Session, SetLog, Unit } from '../lib/types.ts';
+import { fmt } from '../lib/util.ts';
+
+interface Props {
+  data: Data;
+  onDraft: (s: Session) => void;
+  onOverride: (o: Override) => void;
+  reload: () => Promise<unknown>;
+  goPlan: () => void;
+}
+
+export function Train({ data, onDraft, onOverride, reload, goPlan }: Props) {
+  const { plan, sessions, overrides, settings } = data;
+  if (!plan) {
+    return (
+      <section class="empty">
+        <h2>No plan yet</h2>
+        <p>Import your training plan to start logging workouts.</p>
+        <button type="button" class="btn big" onClick={goPlan}>
+          Import a plan
+        </button>
+      </section>
+    );
+  }
+
+  const suggest = (ex: Exercise) =>
+    nextWeight(ex, sessions, overrides.find((o) => o.exercise === ex.name), settings.progressionMode, settings.unit);
+
+  const draft = sessions.find((s) => s.status === 'draft');
+  if (draft) {
+    return <Logger draft={draft} plan={plan} suggest={suggest} unit={settings.unit} onDraft={onDraft} onOverride={onOverride} reload={reload} />;
+  }
+
+  return (
+    <section>
+      <h2 class="h">Choose today's workout</h2>
+      {plan.workouts.map((w) => (
+        <article class="card" key={w.name}>
+          <div class="card-head">
+            <h3>{w.name}</h3>
+            <button
+              type="button"
+              class="btn"
+              onClick={() => onDraft(startSession(w, sessions, overrides, settings.progressionMode, settings.unit))}
+            >
+              Start
+            </button>
+          </div>
+          <ul class="preview">
+            {w.exercises.map((ex) => {
+              const s = suggest(ex);
+              return (
+                <li key={ex.name}>
+                  <span>{ex.name}</span>
+                  <span class="nowrap">
+                    <Badge s={s} unit={settings.unit} />
+                    <span class="num">
+                      {fmt(s.weight)} {settings.unit}
+                    </span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </article>
+      ))}
+    </section>
+  );
+}
+
+interface LoggerProps {
+  draft: Session;
+  plan: Plan;
+  suggest: (ex: Exercise) => Suggestion;
+  unit: Unit;
+  onDraft: (s: Session) => void;
+  onOverride: (o: Override) => void;
+  reload: () => Promise<unknown>;
+}
+
+function Logger({ draft, plan, suggest, unit, onDraft, onOverride, reload }: LoggerProps) {
+  const [busy, setBusy] = useState(false);
+  const workout = plan.workouts.find((w) => w.name === draft.workoutName);
+  const doneCount = draft.entries.flatMap((e) => e.sets).filter((s) => s.done).length;
+
+  const setSet = (ei: number, si: number, patch: Partial<SetLog>) =>
+    onDraft({
+      ...draft,
+      entries: draft.entries.map((e, i) =>
+        i !== ei ? e : { ...e, sets: e.sets.map((s, j) => (j !== si ? s : { ...s, ...patch })) },
+      ),
+    });
+
+  const finish = async () => {
+    setBusy(true);
+    try {
+      await finishSession(draft);
+      await reload();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const discard = async () => {
+    await deleteSession(draft.id);
+    await reload();
+  };
+
+  const started = new Date(draft.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  return (
+    <section>
+      <div class="session-head">
+        <h2 class="h">{draft.workoutName}</h2>
+        <span class="muted">Started {started}</span>
+      </div>
+
+      {draft.entries.map((entry, ei) => {
+        const ex = workout?.exercises.find((x) => x.name === entry.exercise);
+        return (
+          <ExerciseCard
+            key={`${ei}-${entry.exercise}`}
+            entry={entry}
+            ex={ex}
+            suggestion={ex ? suggest(ex) : undefined}
+            unit={unit}
+            onSet={(si, patch) => setSet(ei, si, patch)}
+            onAddSet={() => onDraft(addSet(draft, ei))}
+            onOverride={(weight) => {
+              onOverride({ exercise: entry.exercise, weight, setAt: new Date().toISOString() });
+              onDraft(applyWeightToOpenSets(draft, ei, weight));
+            }}
+          />
+        );
+      })}
+
+      <div class="finish">
+        <button type="button" class="btn big" disabled={busy || doneCount === 0} onClick={finish}>
+          Finish workout
+        </button>
+        {doneCount === 0 && <p class="muted center">Tick at least one set to finish.</p>}
+        <Confirm
+          label="Discard workout"
+          question="Discard this workout? The sets you logged will be lost."
+          confirmLabel="Discard"
+          onConfirm={discard}
+        />
+      </div>
+    </section>
+  );
+}
+
+interface CardProps {
+  entry: Entry;
+  ex: Exercise | undefined;
+  suggestion: Suggestion | undefined;
+  unit: Unit;
+  onSet: (si: number, patch: Partial<SetLog>) => void;
+  onAddSet: () => void;
+  onOverride: (weight: number) => void;
+}
+
+function ExerciseCard({ entry, ex, suggestion: s, unit, onSet, onAddSet, onOverride }: CardProps) {
+  const [editing, setEditing] = useState(false);
+  const [newWeight, setNewWeight] = useState<number | null>(null);
+  const allDone = entry.sets.length > 0 && entry.sets.every((x) => x.done);
+
+  return (
+    <article class={`card${allDone ? ' card-done' : ''}`}>
+      <div class="card-head">
+        <h3>{entry.exercise}</h3>
+        {ex && (
+          <span class="muted nowrap">
+            {ex.sets} × {ex.repMin}–{ex.repMax}
+          </span>
+        )}
+      </div>
+
+      {s && (
+        <div class="sug">
+          <div class="sug-line">
+            <button
+              type="button"
+              class="sug-w"
+              aria-label={`Suggested weight ${fmt(s.weight)} ${unit}. Tap to change for this session.`}
+              onClick={() => {
+                setNewWeight(s.weight);
+                setEditing(true);
+              }}
+            >
+              {fmt(s.weight)} {unit}
+            </button>
+            <Badge s={s} unit={unit} />
+            {s.source === 'override' && <span class="tag">Manual</span>}
+          </div>
+          <p class="reason">{s.reason}</p>
+        </div>
+      )}
+
+      {editing && (
+        <div class="override">
+          <p class="muted">Weight for this session ({unit})</p>
+          <div class="row">
+            <NumInput value={newWeight} onCommit={setNewWeight} label={`New weight for ${entry.exercise}`} />
+            <button
+              type="button"
+              class="btn"
+              disabled={newWeight == null}
+              onClick={() => {
+                if (newWeight != null) onOverride(newWeight);
+                setEditing(false);
+              }}
+            >
+              Use
+            </button>
+            <button type="button" class="btn ghost" onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div class="sets" role="table" aria-label={`${entry.exercise} sets`}>
+        <div class="set-row head" role="row">
+          <span role="columnheader">Set</span>
+          <span role="columnheader">{unit}</span>
+          <span role="columnheader">Reps</span>
+          <span role="columnheader">
+            <span class="sr-only">Done</span>
+          </span>
+        </div>
+        {entry.sets.map((st, si) => (
+          <div class={`set-row${st.done ? ' done' : ''}`} role="row" key={si}>
+            <span class="set-n" role="cell">
+              {si + 1}
+            </span>
+            <span role="cell">
+              <NumInput
+                value={st.weight}
+                label={`Set ${si + 1} weight`}
+                onCommit={(v) => {
+                  if (v != null) onSet(si, { weight: v });
+                }}
+              />
+            </span>
+            <span role="cell">
+              <NumInput
+                value={st.reps}
+                integer
+                label={`Set ${si + 1} reps`}
+                placeholder={ex ? `${ex.repMin}–${ex.repMax}` : ''}
+                onCommit={(v) => onSet(si, { reps: v, done: v == null ? false : st.done })}
+              />
+            </span>
+            <span role="cell">
+              <button
+                type="button"
+                class={`tick${st.done ? ' on' : ''}`}
+                disabled={st.reps == null}
+                aria-pressed={st.done}
+                aria-label={`Set ${si + 1} done`}
+                onClick={() => onSet(si, { done: !st.done })}
+              >
+                ✓
+              </button>
+            </span>
+          </div>
+        ))}
+      </div>
+      <button type="button" class="link" onClick={onAddSet}>
+        + Add set
+      </button>
+    </article>
+  );
+}

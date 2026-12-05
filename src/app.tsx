@@ -1,0 +1,129 @@
+import { useEffect, useState } from 'preact/hooks';
+import type { Data } from './lib/db.ts';
+import { loadAll, requestPersist, saveOverride, saveSession, saveSettings } from './lib/db.ts';
+import { applyTheme, effectiveTheme, onSystemThemeChange } from './lib/theme.ts';
+import type { Override, Session, Theme } from './lib/types.ts';
+import { History } from './screens/History.tsx';
+import { PlanScreen } from './screens/PlanScreen.tsx';
+import { SettingsScreen } from './screens/SettingsScreen.tsx';
+import { Train } from './screens/Train.tsx';
+
+type Tab = 'train' | 'history' | 'plan' | 'settings';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'train', label: 'Train' },
+  { id: 'history', label: 'History' },
+  { id: 'plan', label: 'Plan' },
+  { id: 'settings', label: 'Settings' },
+];
+
+export function App() {
+  const [data, setData] = useState<Data | null>(null);
+  const [tab, setTab] = useState<Tab>('train');
+  const [loadError, setLoadError] = useState('');
+  const [, setSystemTick] = useState(0);
+  const theme: Theme = data?.settings.theme ?? 'system';
+
+  useEffect(() => {
+    if (data) applyTheme(theme);
+  }, [theme, data !== null]);
+
+  // When following the device setting, re-render so the toggle icon matches.
+  useEffect(() => onSystemThemeChange(() => {
+    setSystemTick((n) => n + 1);
+    if (theme === 'system') applyTheme('system');
+  }), [theme]);
+
+  const reload = async () => {
+    const d = await loadAll();
+    setData(d);
+    return d;
+  };
+
+  useEffect(() => {
+    reload()
+      .then((d) => {
+        if (!d.plan) setTab('plan');
+      })
+      .catch((e: unknown) => setLoadError(e instanceof Error ? e.message : String(e)));
+    void requestPersist();
+  }, []);
+
+  if (loadError) {
+    return (
+      <div class="app">
+        <p class="errors">Couldn't open the app's storage: {loadError}. Private browsing can block it.</p>
+      </div>
+    );
+  }
+  if (!data) return <div class="app loading">Loading…</div>;
+
+  // Draft edits update the screen at once and save in the background.
+  const onDraft = (s: Session) => {
+    setData((d) => d && { ...d, sessions: [...d.sessions.filter((x) => x.id !== s.id), s] });
+    void saveSession(s);
+  };
+  const setTheme = (t: Theme) => {
+    applyTheme(t);
+    const settings = { ...data.settings, theme: t };
+    setData((d) => d && { ...d, settings });
+    void saveSettings(settings);
+  };
+  const isDark = effectiveTheme(theme) === 'dark';
+
+  const onOverride = (o: Override) => {
+    setData((d) => d && { ...d, overrides: [...d.overrides.filter((x) => x.exercise !== o.exercise), o] });
+    void saveOverride(o);
+  };
+
+  return (
+    <div class="app">
+      <header class="top">
+        <h1>Reeniäppi</h1>
+        <span class="plan-name">{data.plan?.name ?? ''}</span>
+        <button
+          type="button"
+          class="theme-btn"
+          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={isDark ? 'Light mode' : 'Dark mode'}
+          onClick={() => setTheme(isDark ? 'light' : 'dark')}
+        >
+          {isDark ? <SunIcon /> : <MoonIcon />}
+        </button>
+      </header>
+      <main>
+        {tab === 'train' && (
+          <Train data={data} onDraft={onDraft} onOverride={onOverride} reload={reload} goPlan={() => setTab('plan')} />
+        )}
+        {tab === 'history' && <History data={data} />}
+        {tab === 'plan' && <PlanScreen data={data} reload={reload} />}
+        {tab === 'settings' && <SettingsScreen data={data} reload={reload} />}
+      </main>
+      <nav class="tabs" aria-label="Sections">
+        {TABS.map((t) => (
+          <button
+            type="button"
+            key={t.id}
+            class={tab === t.id ? 'active' : ''}
+            aria-current={tab === t.id ? 'page' : undefined}
+            onClick={() => setTab(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+const SunIcon = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="4.5" />
+    <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" />
+  </svg>
+);
+
+const MoonIcon = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+    <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
+  </svg>
+);

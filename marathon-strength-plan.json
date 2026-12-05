@@ -1,0 +1,27 @@
+{
+  "name": "Marathon prep: strength",
+  "unit": "kg",
+  "workouts": [
+    {
+      "name": "Strength A – dumbbells",
+      "exercises": [
+        { "name": "Goblet squat", "sets": 3, "reps": [8, 10], "increment": 2, "start": 10 },
+        { "name": "Romanian deadlift (per dumbbell)", "sets": 3, "reps": [8, 10], "increment": 2, "start": 15 },
+        { "name": "Glute bridge", "sets": 3, "reps": [10, 12], "increment": 0, "start": 4 },
+        { "name": "Supported split squat, per side (optional)", "sets": 2, "reps": [6, 8], "increment": 1, "start": 18 },
+        { "name": "Dead bug, per side", "sets": 2, "reps": [8, 10], "increment": 0, "start": 0 },
+        { "name": "Plank (seconds)", "sets": 3, "reps": [30, 45], "increment": 0, "start": 0 }
+      ]
+    },
+    {
+      "name": "Strength B – upper body & core",
+      "exercises": [
+        { "name": "Dumbbell row (per dumbbell)", "sets": 3, "reps": [10, 12], "increment": 2, "start": 10 },
+        { "name": "Floor press (per dumbbell)", "sets": 3, "reps": [8, 10], "increment": 2, "start": 5 },
+        { "name": "Shoulder press (per dumbbell)", "sets": 2, "reps": [8, 10], "increment": 2, "start": 6 },
+        { "name": "Bird dog, per side", "sets": 2, "reps": [8, 10], "increment": 0, "start": 0 },
+        { "name": "Side plank, per side (seconds)", "sets": 2, "reps": [20, 30], "increment": 0, "start": 0 }
+      ]
+    }
+  ]
+}
