@@ -6,6 +6,7 @@ import { parsePlan, planFileName, planToJson } from '../lib/plan.ts';
 import { knownExercises, knownIdMap, newPlan } from '../lib/planEdit.ts';
 import { samplePlan } from '../lib/samplePlan.ts';
 import type { Plan } from '../lib/types.ts';
+import { rangeLabel, weightLabel } from '../lib/kind.ts';
 import { fmt } from '../lib/util.ts';
 import { PlanEditor } from './PlanEditor.tsx';
 
@@ -82,8 +83,9 @@ export function PlanScreen({ data, reload }: { data: Data; reload: () => Promise
           </div>
           <ExportPlan plan={plan} />
           {plan.workouts.map((w) => (
-            <div key={w.name} class="plan-day">
+            <div key={w.id} class="plan-day">
               <h4>{w.name}</h4>
+              {w.notes && <p class="muted">{w.notes}</p>}
               <table class="plan-table">
                 <thead>
                   <tr>
@@ -95,14 +97,15 @@ export function PlanScreen({ data, reload }: { data: Data; reload: () => Promise
                 </thead>
                 <tbody>
                   {w.exercises.map((ex) => (
-                    <tr key={ex.name}>
-                      <td>{ex.name}</td>
-                      <td class="r nowrap">
-                        {ex.sets} × {ex.repMin}–{ex.repMax}
+                    <tr key={`${ex.id}-${ex.name}`}>
+                      <td>
+                        {ex.name}
+                        {ex.notes && <span class="muted note-line">{ex.notes}</span>}
                       </td>
                       <td class="r nowrap">
-                        {fmt(ex.start)} {plan.unit}
+                        {ex.sets} × {rangeLabel(ex)}
                       </td>
+                      <td class="r nowrap">{weightLabel(ex.start, ex.kind, plan.unit)}</td>
                       <td class="r nowrap">{ex.increment === 0 ? '—' : `${fmt(ex.increment)} ${plan.unit}`}</td>
                     </tr>
                   ))}
@@ -166,6 +169,11 @@ export function PlanScreen({ data, reload }: { data: Data; reload: () => Promise
             <code>reps</code> can be <code>[8, 10]</code> or <code>"8-10"</code>. <code>increment</code> is added when
             a set at the top weight reaches the top of the range; use <code>0</code> for bodyweight moves.{' '}
             <code>start</code> is the first-session weight. <code>unit</code> is optional (kg by default).
+          </p>
+          <p class="muted">
+            Optional: <code>kind</code> is <code>"weight"</code>, <code>"bodyweight"</code> or <code>"time"</code> (reps
+            are then seconds, and the weight never increases automatically), and <code>notes</code> on a workout or
+            exercise is shown while you train.
           </p>
           <pre>{JSON.stringify(samplePlan, null, 2)}</pre>
         </details>

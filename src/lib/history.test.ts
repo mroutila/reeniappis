@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { epley, exerciseList, exerciseSeries, measuresFor, niceTicks, toDateInput, withDateInput } from './history.ts';
+import { epley, exerciseList, exerciseSeries, measureMeta, measuresFor, niceTicks, toDateInput, withDateInput } from './history.ts';
 import type { Plan, Session, SetLog } from './types.ts';
 
 const set = (weight: number, reps: number | null, done = true): SetLog => ({ weight, reps, done });
@@ -46,8 +46,16 @@ describe('exerciseSeries', () => {
 
 describe('measuresFor', () => {
   it('offers only total reps for bodyweight exercises', () => {
-    expect(measuresFor(exerciseSeries(pullRef, sessions))).toEqual(['reps']);
+    expect(measuresFor(exerciseSeries(pullRef, sessions))).toEqual(['best', 'reps']);
     expect(measuresFor(exerciseSeries(benchRef, sessions))).toEqual(['top', 'e1rm', 'volume']);
+  });
+});
+
+describe('measures by type', () => {
+  it('gives timed exercises hold-time charts with seconds wording', () => {
+    expect(measuresFor([], 'time')).toEqual(['best', 'reps']);
+    expect(measureMeta('best', 'time').label).toBe('Longest hold (seconds)');
+    expect(measureMeta('best', 'bodyweight').label).toBe('Best set (reps)');
   });
 });
 
@@ -56,8 +64,8 @@ describe('exerciseList', () => {
     const plan: Plan = {
       id: 'p', name: 'P', unit: 'kg', importedAt: '2026-12-01T00:00:00Z',
       workouts: [{ id: 'wa', name: 'Day A', exercises: [
-        { id: 'pull', name: 'Chin-ups', sets: 3, repMin: 5, repMax: 8, increment: 0, start: 0 },
-        { id: 'squat', name: 'Squat', sets: 3, repMin: 5, repMax: 8, increment: 2.5, start: 60 },
+        { id: 'pull', name: 'Chin-ups', kind: 'bodyweight', sets: 3, repMin: 5, repMax: 8, increment: 0, start: 0 },
+        { id: 'squat', name: 'Squat', kind: 'weight', sets: 3, repMin: 5, repMax: 8, increment: 2.5, start: 60 },
       ] }],
     };
     expect(exerciseList(sessions, plan)).toEqual([{ id: 'pull', name: 'Chin-ups' }, { id: 'bench', name: 'Bench press' }]);

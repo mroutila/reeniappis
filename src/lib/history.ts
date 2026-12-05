@@ -1,5 +1,5 @@
 import { entryMatches, isCompleted } from './progression.ts';
-import type { Exercise, Plan, Session, SetLog } from './types.ts';
+import type { Exercise, ExerciseKind, Plan, Session, SetLog } from './types.ts';
 
 /** One finished session of one exercise, reduced to the numbers the charts need. */
 export interface SeriesPoint {
@@ -13,18 +13,28 @@ export interface SeriesPoint {
   /** Sum of weight × reps over completed sets. */
   volume: number;
   totalReps: number;
+  /** Most reps (or seconds) in one set. */
+  bestReps: number;
   /** Top weight went up compared with the previous session of this exercise. */
   increased: boolean;
 }
 
-export type Measure = 'top' | 'e1rm' | 'volume' | 'reps';
+export type Measure = 'top' | 'e1rm' | 'volume' | 'best' | 'reps';
 
 export const MEASURES: Record<Measure, { label: string; short: string; hasUnit: boolean }> = {
   top: { label: 'Top-set weight', short: 'Top set', hasUnit: true },
   e1rm: { label: 'Estimated 1-rep max', short: 'Est. 1RM', hasUnit: true },
   volume: { label: 'Volume (weight × reps)', short: 'Volume', hasUnit: true },
+  best: { label: 'Best set (reps)', short: 'Best set', hasUnit: false },
   reps: { label: 'Total reps', short: 'Total reps', hasUnit: false },
 };
+
+/** Measure names, worded for timed exercises where "reps" are seconds. */
+export function measureMeta(m: Measure, kind: ExerciseKind | undefined): { label: string; short: string; hasUnit: boolean } {
+  if (kind === 'time' && m === 'best') return { label: 'Longest hold (seconds)', short: 'Longest', hasUnit: false };
+  if (kind === 'time' && m === 'reps') return { label: 'Total time (seconds)', short: 'Total time', hasUnit: false };
+  return MEASURES[m];
+}
 
 /** Epley formula: weight × (1 + reps / 30). */
 export function epley(weight: number, reps: number): number {
@@ -57,6 +67,7 @@ export function exerciseSeries(exercise: Pick<Exercise, 'id' | 'name'>, sessions
       e1rm: round(Math.max(...sets.map((x) => epley(x.weight, reps(x))))),
       volume: round(sets.reduce((sum, x) => sum + x.weight * reps(x), 0)),
       totalReps: sets.reduce((sum, x) => sum + reps(x), 0),
+      bestReps: Math.max(...sets.map(reps)),
       increased: prev !== undefined && topWeight > prev.topWeight,
     });
   }
@@ -64,12 +75,18 @@ export function exerciseSeries(exercise: Pick<Exercise, 'id' | 'name'>, sessions
 }
 
 export function valueOf(p: SeriesPoint, m: Measure): number {
-  return m === 'top' ? p.topWeight : m === 'e1rm' ? p.e1rm : m === 'volume' ? p.volume : p.totalReps;
+  return m === 'top' ? p.topWeight : m === 'e1rm' ? p.e1rm : m === 'volume' ? p.volume : m === 'best' ? p.bestReps : p.totalReps;
 }
 
-/** Bodyweight-only exercises (top weight always 0) only get the reps chart; weight charts would be flat zero. */
-export function measuresFor(series: SeriesPoint[]): Measure[] {
-  return series.length > 0 && series.every((p) => p.topWeight === 0) ? ['reps'] : ['top', 'e1rm', 'volume'];
+/**
+ * Charts that make sense for an exercise. Timed and unweighted bodyweight exercises get reps (or
+ * seconds) charts; weight charts would be flat zero. Weighted ones get the weight charts.
+ */
+export function measuresFor(series: SeriesPoint[], kind?: ExerciseKind): Measure[] {
+  if (kind === 'time') return ['best', 'reps'];
+  const unweighted = series.length > 0 && series.every((p) => p.topWeight === 0);
+  if (unweighted) return ['best', 'reps'];
+  return ['top', 'e1rm', 'volume'];
 }
 
 export interface ExerciseRef {

@@ -1,8 +1,8 @@
 import { useState } from 'preact/hooks';
 import { type ChartPoint, LineChart } from '../components/LineChart.tsx';
 import type { Data } from '../lib/db.ts';
-import { exerciseList, exerciseSeries, MEASURES, type Measure, measuresFor, valueOf } from '../lib/history.ts';
-import { fmt } from '../lib/util.ts';
+import { exerciseList, exerciseSeries, type Measure, measureMeta, measuresFor, valueOf } from '../lib/history.ts';
+import { setLabel } from '../lib/kind.ts';
 
 const num = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 const shortDate = (t: number | string) => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' });
@@ -25,9 +25,10 @@ export function Progress({ data }: { data: Data }) {
 
   const current = exercises.find((x) => x.id === exId) ?? exercises[0];
   const series = exerciseSeries(current, data.sessions);
-  const available = measuresFor(series);
+  const kind = data.plan?.workouts.flatMap((w) => w.exercises).find((x) => x.id === current.id)?.kind;
+  const available = measuresFor(series, kind);
   const m = available.includes(measure) ? measure : available[0];
-  const meta = MEASURES[m];
+  const meta = measureMeta(m, kind);
   const unit = meta.hasUnit ? ` ${data.settings.unit}` : '';
   const sel = series.find((p) => p.sessionId === selected) ?? series.at(-1);
   const first = series[0];
@@ -65,7 +66,7 @@ export function Progress({ data }: { data: Data }) {
         <div class="seg" role="group" aria-label="Measure">
           {available.map((id) => (
             <button type="button" key={id} aria-pressed={id === m} class={id === m ? 'on' : ''} onClick={() => setMeasure(id)}>
-              {MEASURES[id].short}
+              {measureMeta(id, kind).short}
             </button>
           ))}
         </div>
@@ -108,7 +109,8 @@ export function Progress({ data }: { data: Data }) {
             </div>
             <p class="muted">{sel.workoutName}</p>
             <p class="num">
-              {sel.sets.map((x) => `${fmt(x.weight)} × ${x.reps}`).join('  ·  ')} <span class="muted">{data.settings.unit}</span>
+              {sel.sets.map((x) => setLabel(x, kind ?? 'weight', data.settings.unit)).join('  ·  ')}
+              {(kind ?? 'weight') === 'weight' && <span class="muted"> {data.settings.unit}</span>}
             </p>
             <p class="muted">
               {meta.short}: {num.format(valueOf(sel, m))}
@@ -126,7 +128,7 @@ export function Progress({ data }: { data: Data }) {
                   <th>Date</th>
                   {available.map((id) => (
                     <th key={id} class="r">
-                      {MEASURES[id].short}
+                      {measureMeta(id, kind).short}
                     </th>
                   ))}
                 </tr>

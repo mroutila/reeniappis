@@ -216,6 +216,11 @@ summary { cursor: pointer; font-weight: 600; min-height: 32px; }
 }
 .tabs button.active { background: var(--hi); color: var(--on-hi); }
 
+/* Notes */
+.note { margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid var(--hi); background: color-mix(in srgb, var(--periwinkle) 18%, transparent); border-radius: 0 8px 8px 0; font-size: 0.9rem; }
+.note-line { display: block; font-size: 0.8rem; font-style: italic; }
+.notes-in { width: 100%; margin: 4px 0 8px; padding: 8px 10px; resize: vertical; min-height: 44px; }
+
 /* Plan editor */
 .title-in { flex: 1; min-height: 44px; padding: 0 10px; font-size: 1.1rem; font-weight: 700; }
 .icon-row { display: flex; gap: 4px; flex: none; }

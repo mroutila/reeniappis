@@ -1,5 +1,6 @@
 /** Pure editing actions for the plan editor. Each returns a new plan; nothing is mutated. */
-import type { Exercise, Plan, Session, Unit, Workout } from './types.ts';
+import { MAX_NOTE } from './plan.ts';
+import type { Exercise, ExerciseKind, Plan, Session, Unit, Workout } from './types.ts';
 import { uid } from './util.ts';
 
 export interface KnownExercise {
@@ -37,7 +38,7 @@ export function newPlan(unit: Unit, now: Date = new Date()): Plan {
 }
 
 export function blankExercise(): Exercise {
-  return { id: uid(), name: '', sets: 3, repMin: 8, repMax: 10, increment: 2.5, start: 20 };
+  return { id: uid(), name: '', kind: 'weight', sets: 3, repMin: 8, repMax: 10, increment: 2.5, start: 20 };
 }
 
 const mapWorkout = (p: Plan, wid: string, f: (w: Workout) => Workout): Plan => ({
@@ -82,7 +83,45 @@ export function addExercise(p: Plan, wid: string, ex: Exercise = blankExercise()
   return { plan, index };
 }
 
-export type ExerciseFields = Partial<Pick<Exercise, 'sets' | 'repMin' | 'repMax' | 'increment' | 'start'>>;
+export type ExerciseFields = Partial<Pick<Exercise, 'sets' | 'repMin' | 'repMax' | 'increment' | 'start' | 'notes'>>;
+
+/**
+ * Change an exercise's type, in every workout it appears in (it's one exercise). Sensible
+ * defaults come along: timed never increases, and new bodyweight/timed moves start with no
+ * added weight. Rep range defaults switch between reps and seconds when they still hold defaults.
+ */
+export function setExerciseKind(p: Plan, wid: string, index: number, kind: ExerciseKind): Plan {
+  const target = p.workouts.find((w) => w.id === wid)?.exercises[index];
+  if (!target || target.kind === kind) return p;
+  const apply = (x: Exercise): Exercise => {
+    const next: Exercise = { ...x, kind };
+    if (kind === 'time') {
+      next.increment = 0;
+      next.start = 0;
+      if (x.repMin === 8 && x.repMax === 10) Object.assign(next, { repMin: 30, repMax: 45 });
+    } else if (kind === 'bodyweight') {
+      next.increment = 0;
+      next.start = 0;
+      if (x.kind === 'time' && x.repMin === 30 && x.repMax === 45) Object.assign(next, { repMin: 8, repMax: 12 });
+    } else if (x.kind === 'time' && x.repMin === 30 && x.repMax === 45) {
+      Object.assign(next, { repMin: 8, repMax: 10 });
+    }
+    return next;
+  };
+  return { ...p, workouts: p.workouts.map((w) => ({ ...w, exercises: w.exercises.map((x) => (x.id === target.id ? apply(x) : x)) })) };
+}
+
+/** Trim notes and drop empty ones before saving. */
+export function cleanNotes(p: Plan): Plan {
+  const tidy = <T extends { notes?: string }>(o: T): T => {
+    const n = (o.notes ?? '').trim();
+    const { notes: _drop, ...rest } = o;
+    return (n ? { ...rest, notes: n } : rest) as T;
+  };
+  return { ...p, workouts: p.workouts.map((w) => tidy({ ...w, exercises: w.exercises.map(tidy) })) };
+}
+
+export const setWorkoutNotes = (p: Plan, wid: string, notes: string): Plan => mapWorkout(p, wid, (w) => ({ ...w, notes }));
 
 export function updateExercise(p: Plan, wid: string, index: number, patch: ExerciseFields): Plan {
   return mapWorkout(p, wid, (w) => ({ ...w, exercises: w.exercises.map((x, i) => (i === index ? { ...x, ...patch } : x)) }));
@@ -156,6 +195,7 @@ export function validatePlan(p: Plan): string[] {
       workoutNames.set(k, (workoutNames.get(k) ?? 0) + 1);
     }
     if (w.exercises.length === 0) errors.push(`${wLabel}: add at least one exercise.`);
+    if ((w.notes ?? '').length > MAX_NOTE) errors.push(`${wLabel}: notes can be at most ${MAX_NOTE} characters.`);
     w.exercises.forEach((x, xi) => {
       const at = `${wLabel}, ${x.name.trim() || `exercise ${xi + 1}`}`;
       if (!x.name.trim()) errors.push(`${wLabel}, exercise ${xi + 1}: give it a name.`);
@@ -164,6 +204,7 @@ export function validatePlan(p: Plan): string[] {
       else if (x.repMax < x.repMin) errors.push(`${at}: the top of the rep range is below the bottom.`);
       if (!(x.increment >= 0)) errors.push(`${at}: the increase can't be negative.`);
       if (!(x.start >= 0)) errors.push(`${at}: the starting weight can't be negative.`);
+      if ((x.notes ?? '').length > MAX_NOTE) errors.push(`${at}: notes can be at most ${MAX_NOTE} characters.`);
       if (x.name.trim()) {
         const k = key(x.name);
         const other = exerciseIds.get(k);

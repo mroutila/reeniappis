@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { nextWeight } from './progression.ts';
 import type { Exercise, Override, Session, SetLog } from './types.ts';
 
-const bench: Exercise = { id: 'bench', name: 'Bench press', sets: 3, repMin: 8, repMax: 10, increment: 2.5, start: 40 };
-const pullups: Exercise = { id: 'pullups', name: 'Pull-ups', sets: 3, repMin: 5, repMax: 8, increment: 0, start: 0 };
+const bench: Exercise = { id: 'bench', name: 'Bench press', kind: 'weight', sets: 3, repMin: 8, repMax: 10, increment: 2.5, start: 40 };
+const pullups: Exercise = { id: 'pullups', name: 'Pull-ups', kind: 'bodyweight', sets: 3, repMin: 5, repMax: 8, increment: 0, start: 0 };
 
 const set = (weight: number, reps: number | null, done = true): SetLog => ({ weight, reps, done });
 let n = 0;
@@ -124,6 +124,17 @@ describe('nextWeight', () => {
     expect(nextWeight(bench, [logged]).weight).toBe(62.5);
     const other: Session = { ...logged, entries: [{ exerciseId: 'other', exercise: 'Bench press', sets: [set(60, 10)] }] };
     expect(nextWeight(bench, [other]).weight).toBe(40);
+  });
+
+  it('never raises timed exercises automatically', () => {
+    const plank: Exercise = { id: 'plank', name: 'Plank', kind: 'time', sets: 3, repMin: 30, repMax: 45, increment: 0, start: 0 };
+    const top = nextWeight(plank, [session('2026-12-01T10:00:00Z', [set(0, 45), set(0, 40)], 'Plank')]);
+    expect(top.weight).toBe(0);
+    expect(top.increased).toBe(false);
+    expect(top.reason).toBe('Top of range reached: hold longer or make it harder');
+    const below = nextWeight(plank, [session('2026-12-01T10:00:00Z', [set(0, 35)], 'Plank')]);
+    expect(below.reason).toBe('Keep going: aim for 45 s');
+    expect(nextWeight({ ...plank, increment: 5 }, [session('2026-12-01T10:00:00Z', [set(0, 45)], 'Plank')]).weight).toBe(0);
   });
 
   it('uses the given unit in the reason', () => {

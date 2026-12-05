@@ -5,7 +5,7 @@ import type { Session, Workout } from './types.ts';
 const workout: Workout = {
   id: 'wa',
   name: 'Day A',
-  exercises: [{ id: 'bench', name: 'Bench press', sets: 3, repMin: 8, repMax: 10, increment: 2.5, start: 40 }],
+  exercises: [{ id: 'bench', name: 'Bench press', kind: 'weight', sets: 3, repMin: 8, repMax: 10, increment: 2.5, start: 40 }],
 };
 
 const history: Session[] = [{

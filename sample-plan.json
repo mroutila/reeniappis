@@ -17,13 +17,15 @@
         },
         {
           "name": "Pull-ups",
+          "kind": "bodyweight",
           "sets": 3,
           "reps": [
             5,
             8
           ],
           "increment": 0,
-          "start": 0
+          "start": 0,
+          "notes": "Full range, controlled lowering"
         },
         {
           "name": "Leg press",
@@ -39,6 +41,7 @@
     },
     {
       "name": "Day B",
+      "notes": "Add a plank at the end if you have time",
       "exercises": [
         {
           "name": "Overhead press",
@@ -69,6 +72,17 @@
           ],
           "increment": 5,
           "start": 80
+        },
+        {
+          "name": "Plank",
+          "kind": "time",
+          "sets": 2,
+          "reps": [
+            30,
+            45
+          ],
+          "increment": 0,
+          "start": 0
         }
       ]
     }

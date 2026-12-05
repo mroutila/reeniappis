@@ -71,7 +71,7 @@ export function nextWeight(
   }
 
   if (!last) {
-    return { weight: ex.start, reason: 'Starting weight', source: 'start', increased: false, amount: 0 };
+    return { weight: ex.start, reason: ex.kind === 'weight' ? 'Starting weight' : 'First session', source: 'start', increased: false, amount: 0 };
   }
 
   const top = Math.max(...last.sets.map((s) => s.weight));
@@ -81,6 +81,12 @@ export function nextWeight(
       ? last.sets.every((s) => reps(s) >= ex.repMax)
       : topSets.some((s) => reps(s) >= ex.repMax);
   const u = ` ${unit}`;
+
+  // Timed exercises never change automatically: hold longer or make it harder yourself.
+  if (ex.kind === 'time') {
+    const reason = hit ? 'Top of range reached: hold longer or make it harder' : `Keep going: aim for ${ex.repMax} s`;
+    return { weight: top, reason, source: 'progression', increased: false, amount: 0 };
+  }
 
   if (hit && ex.increment > 0) {
     const next = add(top, ex.increment);

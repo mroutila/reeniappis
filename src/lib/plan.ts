@@ -1,4 +1,5 @@
 import type { Exercise, Plan, Unit, Workout } from './types.ts';
+import { inferKind, isKind } from './kind.ts';
 import { uid } from './util.ts';
 
 export type ParseResult = { ok: true; plan: Plan } | { ok: false; errors: string[] };
@@ -28,6 +29,7 @@ export function parseReps(v: unknown): [number, number] | null {
 }
 
 const optId = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+export const MAX_NOTE = 300;
 
 /**
  * Validate and normalise an imported plan. Accepts JSON text or an already-parsed object.
@@ -99,19 +101,29 @@ export function parsePlan(input: unknown, now: Date = new Date(), known: Map<str
         else if (!range) errors.push(`${at}: "reps" must look like [8, 10] or "8-10", with min ≤ max.`);
         if (!isNum(x.increment) || x.increment < 0) errors.push(`${at}: "increment" must be a number of 0 or more.`);
         if (!isNum(x.start) || x.start < 0) errors.push(`${at}: "start" must be a number of 0 or more.`);
+        if (x.kind !== undefined && !isKind(x.kind)) errors.push(`${at}: "kind" must be "weight", "bodyweight" or "time".`);
+        if (x.notes !== undefined && typeof x.notes !== 'string') errors.push(`${at}: "notes" must be text.`);
+        else if (typeof x.notes === 'string' && x.notes.length > MAX_NOTE) errors.push(`${at}: notes can be at most ${MAX_NOTE} characters.`);
         if (errors.length === before && range) {
+          const kind = isKind(x.kind) ? x.kind : inferKind({ name: xName, increment: x.increment as number, start: x.start as number });
+          const notes = typeof x.notes === 'string' ? x.notes.trim() : '';
           exercises.push({
             id: exerciseId(xName, optId(x.id)),
             name: xName,
+            kind,
+            ...(notes ? { notes } : {}),
             sets: x.sets as number,
             repMin: range[0],
             repMax: range[1],
-            increment: x.increment as number,
+            // Timed exercises never increase automatically.
+            increment: kind === 'time' ? 0 : (x.increment as number),
             start: x.start as number,
           });
         }
       });
-      workouts.push({ id: optId(w.id) ?? uid(), name: wName, exercises });
+      const wNotes = typeof w.notes === 'string' ? w.notes.trim() : '';
+      if (wNotes.length > MAX_NOTE) errors.push(`${wLabel}: notes can be at most ${MAX_NOTE} characters.`);
+      workouts.push({ id: optId(w.id) ?? uid(), name: wName, ...(wNotes ? { notes: wNotes } : {}), exercises });
     });
   }
 
@@ -127,9 +139,12 @@ export function planToObject(plan: Plan) {
     workouts: plan.workouts.map((w) => ({
       id: w.id,
       name: w.name,
+      ...(w.notes ? { notes: w.notes } : {}),
       exercises: w.exercises.map((x) => ({
         id: x.id,
         name: x.name,
+        kind: x.kind,
+        ...(x.notes ? { notes: x.notes } : {}),
         sets: x.sets,
         reps: [x.repMin, x.repMax],
         increment: x.increment,

@@ -7,7 +7,7 @@ import { deleteSession, finishSession } from '../lib/db.ts';
 import { nextWeight, type Suggestion } from '../lib/progression.ts';
 import { addSet, applyWeightToOpenSets, startSession } from '../lib/session.ts';
 import type { Entry, Exercise, Override, Plan, Session, SetLog, Unit } from '../lib/types.ts';
-import { fmt } from '../lib/util.ts';
+import { rangeLabel, repsHeader, weightHeader, weightLabel } from '../lib/kind.ts';
 
 interface Props {
   data: Data;
@@ -62,9 +62,7 @@ export function Train({ data, onDraft, onOverride, reload, goPlan }: Props) {
                   <span>{ex.name}</span>
                   <span class="nowrap">
                     <Badge s={s} unit={settings.unit} />
-                    <span class="num">
-                      {fmt(s.weight)} {settings.unit}
-                    </span>
+                    <span class="num">{weightLabel(s.weight, ex.kind, settings.unit)}</span>
                   </span>
                 </li>
               );
@@ -122,6 +120,7 @@ function Logger({ draft, plan, suggest, unit, onDraft, onOverride, reload }: Log
         <h2 class="h">{draft.workoutName}</h2>
         <span class="muted">Started {started}</span>
       </div>
+      {workout?.notes && <p class="note">{workout.notes}</p>}
 
       {draft.entries.map((entry, ei) => {
         const ex =
@@ -173,6 +172,7 @@ function ExerciseCard({ entry, ex, suggestion: s, unit, onSet, onAddSet, onOverr
   const [editing, setEditing] = useState(false);
   const [newWeight, setNewWeight] = useState<number | null>(null);
   const allDone = entry.sets.length > 0 && entry.sets.every((x) => x.done);
+  const kind = ex?.kind ?? 'weight';
 
   return (
     <article class={`card${allDone ? ' card-done' : ''}`}>
@@ -180,10 +180,11 @@ function ExerciseCard({ entry, ex, suggestion: s, unit, onSet, onAddSet, onOverr
         <h3>{entry.exercise}</h3>
         {ex && (
           <span class="muted nowrap">
-            {ex.sets} × {ex.repMin}–{ex.repMax}
+            {ex.sets} × {rangeLabel(ex)}
           </span>
         )}
       </div>
+      {ex?.notes && <p class="note">{ex.notes}</p>}
 
       {s && (
         <div class="sug">
@@ -191,13 +192,13 @@ function ExerciseCard({ entry, ex, suggestion: s, unit, onSet, onAddSet, onOverr
             <button
               type="button"
               class="sug-w"
-              aria-label={`Suggested weight ${fmt(s.weight)} ${unit}. Tap to change for this session.`}
+              aria-label={`Suggested: ${weightLabel(s.weight, kind, unit)}. Tap to change for this session.`}
               onClick={() => {
                 setNewWeight(s.weight);
                 setEditing(true);
               }}
             >
-              {fmt(s.weight)} {unit}
+              {weightLabel(s.weight, kind, unit)}
             </button>
             <Badge s={s} unit={unit} />
             {s.source === 'override' && <span class="tag">Manual</span>}
@@ -208,7 +209,7 @@ function ExerciseCard({ entry, ex, suggestion: s, unit, onSet, onAddSet, onOverr
 
       {editing && (
         <div class="override">
-          <p class="muted">Weight for this session ({unit})</p>
+          <p class="muted">{kind === 'weight' ? 'Weight' : 'Added weight'} for this session ({unit})</p>
           <div class="row">
             <NumInput value={newWeight} onCommit={setNewWeight} label={`New weight for ${entry.exercise}`} />
             <button
@@ -232,8 +233,8 @@ function ExerciseCard({ entry, ex, suggestion: s, unit, onSet, onAddSet, onOverr
       <div class="sets" role="table" aria-label={`${entry.exercise} sets`}>
         <div class="set-row head" role="row">
           <span role="columnheader">Set</span>
-          <span role="columnheader">{unit}</span>
-          <span role="columnheader">Reps</span>
+          <span role="columnheader">{weightHeader(kind, unit)}</span>
+          <span role="columnheader">{repsHeader(kind)}</span>
           <span role="columnheader">
             <span class="sr-only">Done</span>
           </span>
@@ -246,7 +247,7 @@ function ExerciseCard({ entry, ex, suggestion: s, unit, onSet, onAddSet, onOverr
             <span role="cell">
               <NumInput
                 value={st.weight}
-                label={`Set ${si + 1} weight`}
+                label={`Set ${si + 1} ${kind === 'weight' ? 'weight' : 'added weight'}`}
                 onCommit={(v) => {
                   if (v != null) onSet(si, { weight: v });
                 }}
@@ -256,7 +257,7 @@ function ExerciseCard({ entry, ex, suggestion: s, unit, onSet, onAddSet, onOverr
               <NumInput
                 value={st.reps}
                 integer
-                label={`Set ${si + 1} reps`}
+                label={`Set ${si + 1} ${kind === 'time' ? 'seconds' : 'reps'}`}
                 placeholder={ex ? `${ex.repMin}–${ex.repMax}` : ''}
                 onCommit={(v) => onSet(si, { reps: v, done: v == null ? false : st.done })}
               />

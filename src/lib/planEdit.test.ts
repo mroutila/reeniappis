@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addExercise, addWorkout, blankExercise, knownExercises, linkFreshExercises, move, moveExercise,
   moveWorkout, newPlan, removeExercise, renameExercise, updateExercise, validatePlan,
+  cleanNotes, setExerciseKind, setWorkoutNotes,
 } from './planEdit.ts';
 import type { Plan, Session } from './types.ts';
 
@@ -9,10 +10,10 @@ const plan = (): Plan => ({
   id: 'p', name: 'Test', unit: 'kg', importedAt: '2026-12-01T00:00:00.000Z',
   workouts: [
     { id: 'wa', name: 'Day A', exercises: [
-      { id: 'bench', name: 'Bench press', sets: 3, repMin: 8, repMax: 10, increment: 2.5, start: 40 },
-      { id: 'leg', name: 'Leg press', sets: 3, repMin: 10, repMax: 12, increment: 5, start: 80 },
+      { id: 'bench', name: 'Bench press', kind: 'weight', sets: 3, repMin: 8, repMax: 10, increment: 2.5, start: 40 },
+      { id: 'leg', name: 'Leg press', kind: 'weight', sets: 3, repMin: 10, repMax: 12, increment: 5, start: 80 },
     ] },
-    { id: 'wb', name: 'Day B', exercises: [{ id: 'leg', name: 'Leg press', sets: 3, repMin: 10, repMax: 12, increment: 5, start: 80 }] },
+    { id: 'wb', name: 'Day B', exercises: [{ id: 'leg', name: 'Leg press', kind: 'weight', sets: 3, repMin: 10, repMax: 12, increment: 5, start: 80 }] },
   ],
 });
 
@@ -58,6 +59,30 @@ describe('plan editing', () => {
       new Map([['dips', { id: 'dips-id', name: 'Dips' }]]),
     );
     expect(fromHistory.workouts[1].exercises[1].id).toBe('dips-id');
+  });
+});
+
+describe('types and notes', () => {
+  it('switching to timed applies to every workout and turns off increases', () => {
+    const p = setExerciseKind(plan(), 'wa', 1, 'time');
+    expect(p.workouts[1].exercises[0].kind).toBe('time');
+    expect(p.workouts[0].exercises[1].increment).toBe(0);
+  });
+
+  it('switches default rep ranges between reps and seconds', () => {
+    const p = setExerciseKind(plan(), 'wa', 0, 'time');
+    expect([p.workouts[0].exercises[0].repMin, p.workouts[0].exercises[0].repMax]).toEqual([30, 45]);
+    const back = setExerciseKind(p, 'wa', 0, 'weight');
+    expect([back.workouts[0].exercises[0].repMin, back.workouts[0].exercises[0].repMax]).toEqual([8, 10]);
+  });
+
+  it('trims notes, drops empty ones and limits their length', () => {
+    let p = setWorkoutNotes(plan(), 'wa', '  light day  ');
+    p = updateExercise(p, 'wa', 0, { notes: '   ' });
+    const c = cleanNotes(p);
+    expect(c.workouts[0].notes).toBe('light day');
+    expect('notes' in c.workouts[0].exercises[0]).toBe(false);
+    expect(validatePlan(setWorkoutNotes(plan(), 'wa', 'x'.repeat(301)))).toContain('Day A: notes can be at most 300 characters.');
   });
 });
 

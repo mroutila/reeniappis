@@ -2,10 +2,13 @@ import { useState } from 'preact/hooks';
 import { Confirm } from '../components/Confirm.tsx';
 import { NumInput } from '../components/NumInput.tsx';
 import {
-  addExercise, addWorkout, type ExerciseFields, type KnownExercise, linkFreshExercises, moveExercise, moveWorkout,
-  removeExercise, removeWorkout, renameExercise, renamePlan, renameWorkout, setPlanUnit, updateExercise, validatePlan,
+  addExercise, addWorkout, cleanNotes, type ExerciseFields, type KnownExercise, linkFreshExercises, moveExercise,
+  moveWorkout, removeExercise, removeWorkout, renameExercise, renamePlan, renameWorkout, setExerciseKind, setPlanUnit,
+  setWorkoutNotes, updateExercise, validatePlan,
 } from '../lib/planEdit.ts';
-import type { Exercise, Plan, Unit, Workout } from '../lib/types.ts';
+import { KINDS, rangeLabel } from '../lib/kind.ts';
+import { MAX_NOTE } from '../lib/plan.ts';
+import type { Exercise, ExerciseKind, Plan, Unit, Workout } from '../lib/types.ts';
 import { fmt } from '../lib/util.ts';
 
 interface Props {
@@ -56,7 +59,7 @@ export function PlanEditor({ initial, isNew, history, onSave, onCancel }: Props)
   };
 
   const save = async () => {
-    const linked = linkFreshExercises(plan, fresh, history);
+    const linked = cleanNotes(linkFreshExercises(plan, fresh, history));
     const problems = validatePlan(linked);
     setPlan(linked);
     setOpen(null);
@@ -107,6 +110,8 @@ export function PlanEditor({ initial, isNew, history, onSave, onCancel }: Props)
           history={history}
           plan={plan}
           onRename={(name) => change((p) => renameWorkout(p, w.id, name))}
+          onNotes={(notes) => change((p) => setWorkoutNotes(p, w.id, notes))}
+          onKind={(i, kind) => change((p) => setExerciseKind(p, w.id, i, kind))}
           onMove={(dir) => {
             closeForm();
             change((p) => moveWorkout(p, w.id, dir));
@@ -185,6 +190,8 @@ interface WorkoutCardProps {
   history: Map<string, KnownExercise>;
   plan: Plan;
   onRename: (name: string) => void;
+  onNotes: (notes: string) => void;
+  onKind: (index: number, kind: ExerciseKind) => void;
   onMove: (dir: -1 | 1) => void;
   onRemove: () => void;
   onOpen: (index: number) => void;
@@ -219,6 +226,15 @@ function WorkoutCard(props: WorkoutCardProps) {
         </div>
       </div>
 
+      <textarea
+        class="notes-in"
+        rows={1}
+        maxLength={MAX_NOTE}
+        aria-label={`Notes for ${label}`}
+        placeholder="Workout notes (optional), e.g. Keep it light before the long run"
+        value={w.notes ?? ''}
+        onInput={(e) => props.onNotes(e.currentTarget.value)}
+      />
       {w.exercises.length === 0 && <p class="muted">No exercises yet.</p>}
       <ul class="ex-list">
         {w.exercises.map((x, i) =>
@@ -231,6 +247,7 @@ function WorkoutCard(props: WorkoutCardProps) {
               match={matchFor(x, props.plan, props.history, fresh)}
               onRename={(name) => props.onRenameExercise(i, name, !fresh.has(x.id))}
               onUpdate={(patch) => props.onUpdateExercise(i, patch)}
+              onKind={(kind) => props.onKind(i, kind)}
               onDone={props.onClose}
               onRemove={() => props.onRemoveExercise(i)}
             />
@@ -238,10 +255,8 @@ function WorkoutCard(props: WorkoutCardProps) {
             <li class="ex-row" key={`${i}-${x.id}`}>
               <button type="button" class="ex-main" onClick={() => props.onOpen(i)} aria-label={`Edit ${x.name || 'unnamed exercise'}`}>
                 <strong>{x.name.trim() || 'Unnamed exercise'}</strong>
-                <span class="muted">
-                  {x.sets} × {x.repMin}–{x.repMax} · {x.increment > 0 ? `+${fmt(x.increment)} ${unit} per step` : 'no automatic increase'} ·
-                  start {fmt(x.start)} {unit}
-                </span>
+                <span class="muted">{summary(x, unit)}</span>
+                {x.notes && <span class="muted note-line">{x.notes}</span>}
               </button>
               <div class="icon-row">
                 <button type="button" class="icon-btn" disabled={i === 0} aria-label={`Move ${x.name || 'exercise'} up`} onClick={() => props.onMoveExercise(i, -1)}>
@@ -271,6 +286,17 @@ function WorkoutCard(props: WorkoutCardProps) {
   );
 }
 
+/** One line describing an exercise in the plan list. */
+function summary(x: Exercise, unit: Unit): string {
+  const base = `${x.sets} × ${rangeLabel(x)}`;
+  if (x.kind === 'time') return `${base} · timed${x.start > 0 ? ` · +${fmt(x.start)} ${unit}` : ''}`;
+  if (x.kind === 'bodyweight') {
+    const added = x.start > 0 ? ` · start +${fmt(x.start)} ${unit}` : '';
+    return `${base} · bodyweight${x.increment > 0 ? ` · +${fmt(x.increment)} ${unit} per step` : ''}${added}`;
+  }
+  return `${base} · ${x.increment > 0 ? `+${fmt(x.increment)} ${unit} per step` : 'no automatic increase'} · start ${fmt(x.start)} ${unit}`;
+}
+
 /** For a newly added exercise: the existing exercise its name matches, if any. */
 function matchFor(x: Exercise, plan: Plan, history: Map<string, KnownExercise>, fresh: Set<string>): string | null {
   if (!fresh.has(x.id) || !x.name.trim()) return null;
@@ -286,13 +312,15 @@ interface FormProps {
   match: string | null;
   onRename: (name: string) => void;
   onUpdate: (patch: ExerciseFields) => void;
+  onKind: (kind: ExerciseKind) => void;
   onDone: () => void;
   onRemove: () => void;
 }
 
-function ExerciseForm({ ex, unit, isFresh, match, onRename, onUpdate, onDone, onRemove }: FormProps) {
+function ExerciseForm({ ex, unit, isFresh, match, onRename, onUpdate, onKind, onDone, onRemove }: FormProps) {
   const name = ex.name.trim() || 'exercise';
-  const num = (field: keyof ExerciseFields, label: string, integer = false) => (
+  const timed = ex.kind === 'time';
+  const num = (field: 'sets' | 'repMin' | 'repMax' | 'increment' | 'start', label: string, integer = false) => (
     <NumInput
       value={ex[field]}
       integer={integer}
@@ -322,29 +350,58 @@ function ExerciseForm({ ex, unit, isFresh, match, onRename, onUpdate, onDone, on
             : 'Pick a name from the suggestions to continue an exercise you already have.'
           : 'Renaming keeps this exercise’s history, in every workout it appears in.'}
       </p>
+      <label class="field">
+        <span class="muted">Type</span>
+        <select value={ex.kind} onChange={(e) => onKind(e.currentTarget.value as ExerciseKind)}>
+          {KINDS.map((k) => (
+            <option key={k.id} value={k.id}>
+              {k.label}
+            </option>
+          ))}
+        </select>
+      </label>
       <div class="form-grid">
         <label>
           <span class="muted">Sets</span>
           {num('sets', 'Sets', true)}
         </label>
         <label>
-          <span class="muted">Reps from</span>
-          {num('repMin', 'Reps from', true)}
+          <span class="muted">{timed ? 'Seconds from' : 'Reps from'}</span>
+          {num('repMin', timed ? 'Seconds from' : 'Reps from', true)}
         </label>
         <label>
           <span class="muted">to</span>
-          {num('repMax', 'Reps to', true)}
+          {num('repMax', timed ? 'Seconds to' : 'Reps to', true)}
         </label>
+        {!timed && (
+          <label>
+            <span class="muted">Increase ({unit})</span>
+            {num('increment', 'Increase')}
+          </label>
+        )}
         <label>
-          <span class="muted">Increase ({unit})</span>
-          {num('increment', 'Increase')}
-        </label>
-        <label>
-          <span class="muted">Start ({unit})</span>
-          {num('start', 'Start weight')}
+          <span class="muted">{ex.kind === 'weight' ? `Start (${unit})` : `Added weight (${unit})`}</span>
+          {num('start', ex.kind === 'weight' ? 'Start weight' : 'Added weight')}
         </label>
       </div>
-      <p class="muted hint">The weight goes up by the increase when a set at the top weight reaches the top of the range. Use 0 for bodyweight or timed moves.</p>
+      <p class="muted hint">
+        {timed
+          ? 'Timed exercises never change automatically: hold longer or make it harder when you are ready.'
+          : ex.kind === 'bodyweight'
+            ? 'Log reps. Leave the increase at 0, or set one to add weight automatically once you reach the top of the range.'
+            : 'The weight goes up by the increase when a set at the top weight reaches the top of the range.'}
+      </p>
+      <label class="field">
+        <span class="muted">Notes (optional)</span>
+        <textarea
+          class="notes-in"
+          rows={2}
+          maxLength={MAX_NOTE}
+          placeholder="e.g. 2–3 reps in reserve; skip if the calf complains"
+          value={ex.notes ?? ''}
+          onInput={(e) => onUpdate({ notes: e.currentTarget.value })}
+        />
+      </label>
       <div class="row spread">
         <button type="button" class="btn" onClick={onDone}>
           Done

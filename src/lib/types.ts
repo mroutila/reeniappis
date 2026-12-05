@@ -1,11 +1,16 @@
 export type Unit = 'kg' | 'lb';
 export type ProgressionMode = 'any' | 'all';
 export type Theme = 'system' | 'light' | 'dark';
+/** weight: weight × reps. bodyweight: reps, weight = added weight. time: seconds held (stored in `reps`), never auto-increases. */
+export type ExerciseKind = 'weight' | 'bodyweight' | 'time';
 
 export interface Exercise {
   /** Identity of the exercise. History follows it, so renaming keeps the charts. The same exercise in two workouts shares one id. */
   id: string;
   name: string;
+  kind: ExerciseKind;
+  /** Short cue shown while logging, e.g. "2–3 reps in reserve". */
+  notes?: string;
   sets: number;
   repMin: number;
   repMax: number;
@@ -18,6 +23,7 @@ export interface Exercise {
 export interface Workout {
   id: string;
   name: string;
+  notes?: string;
   exercises: Exercise[];
 }
 
@@ -30,7 +36,9 @@ export interface Plan {
 }
 
 export interface SetLog {
+  /** Weight lifted; for bodyweight and timed exercises, added weight (usually 0). */
   weight: number;
+  /** Reps, or seconds for timed exercises. */
   reps: number | null;
   done: boolean;
 }

@@ -4,7 +4,7 @@ import type { Plan, Session, Settings } from './types.ts';
 
 const plan: Plan = {
   id: 'p1', name: 'Test', unit: 'kg', importedAt: '2026-12-01T00:00:00.000Z',
-  workouts: [{ id: 'wa', name: 'Day A', exercises: [{ id: 'bench', name: 'Bench press', sets: 3, repMin: 8, repMax: 10, increment: 2.5, start: 40 }] }],
+  workouts: [{ id: 'wa', name: 'Day A', exercises: [{ id: 'bench', name: 'Bench press', kind: 'weight', sets: 3, repMin: 8, repMax: 10, increment: 2.5, start: 40 }] }],
 };
 const sessions: Session[] = [{
   id: 's1', date: '2026-12-02T10:00:00.000Z', workoutName: 'Day A', status: 'done',

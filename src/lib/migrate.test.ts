@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type LegacyPlan, migrateToV2 } from './migrate.ts';
+import { type LegacyPlan, migrateData } from './migrate.ts';
 import type { Override, Session } from './types.ts';
 
 const legacyPlan: LegacyPlan = {
@@ -21,8 +21,8 @@ const sessions: Session[] = [{
 }];
 const overrides: Override[] = [{ exercise: 'Bench press', weight: 35, setAt: '2026-12-03T00:00:00.000Z' }];
 
-describe('migrateToV2', () => {
-  const m = migrateToV2({ plans: [legacyPlan], sessions, overrides });
+describe('migrateData', () => {
+  const m = migrateData({ plans: [legacyPlan], sessions, overrides });
   const [a, b] = m.plans[0].workouts;
 
   it('gives every workout and exercise an id', () => {
@@ -46,7 +46,11 @@ describe('migrateToV2', () => {
     expect([a.exercises[0].id, a.exercises[1].id].includes(dips as string)).toBe(false);
   });
 
+  it('gives older exercises a type', () => {
+    expect(a.exercises.map((x) => x.kind)).toEqual(['weight', 'weight']);
+  });
+
   it('changes nothing when run again', () => {
-    expect(migrateToV2(m)).toEqual(m);
+    expect(migrateData(m)).toEqual(m);
   });
 });

@@ -1,6 +1,6 @@
-import Dexie, { type Table } from 'dexie';
+import Dexie, { type Table, type Transaction } from 'dexie';
 import type { Backup } from './backup.ts';
-import { migrateToV2 } from './migrate.ts';
+import { migrateData } from './migrate.ts';
 import type { Override, Plan, Session, Settings } from './types.ts';
 
 // Typed with an intersection rather than class fields, so bundlers can't
@@ -20,20 +20,21 @@ const SCHEMA = {
   settings: 'id',
 };
 db.version(1).stores(SCHEMA);
-// Version 2: stable exercise ids (history follows renames). Same tables; the data gets ids.
-db.version(2)
-  .stores(SCHEMA)
-  .upgrade(async (tx) => {
-    const m = migrateToV2({
-      plans: await tx.table('plans').toArray(),
-      sessions: await tx.table('sessions').toArray(),
-      overrides: await tx.table('overrides').toArray(),
-    });
-    await tx.table('plans').bulkPut(m.plans);
-    await tx.table('sessions').bulkPut(m.sessions);
-    await tx.table('overrides').clear();
-    await tx.table('overrides').bulkPut(m.overrides);
+// Version 2: stable exercise ids (history follows renames). Version 3: exercise types.
+// Same tables each time; migrateData fills in whatever is missing and leaves the rest alone.
+const upgrade = async (tx: Transaction) => {
+  const m = migrateData({
+    plans: await tx.table('plans').toArray(),
+    sessions: await tx.table('sessions').toArray(),
+    overrides: await tx.table('overrides').toArray(),
   });
+  await tx.table('plans').bulkPut(m.plans);
+  await tx.table('sessions').bulkPut(m.sessions);
+  await tx.table('overrides').clear();
+  await tx.table('overrides').bulkPut(m.overrides);
+};
+db.version(2).stores(SCHEMA).upgrade(upgrade);
+db.version(3).stores(SCHEMA).upgrade(upgrade);
 
 export const DEFAULT_SETTINGS: Settings = { id: 'settings', unit: 'kg', progressionMode: 'any', theme: 'system' };
 

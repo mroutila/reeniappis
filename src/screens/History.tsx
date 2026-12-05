@@ -7,7 +7,8 @@ import { toDateInput, withDateInput } from '../lib/history.ts';
 import { isCompleted } from '../lib/progression.ts';
 import { addSet } from '../lib/session.ts';
 import type { Session, SetLog } from '../lib/types.ts';
-import { fmt } from '../lib/util.ts';
+import { repsHeader, setLabel, weightHeader } from '../lib/kind.ts';
+import type { ExerciseKind } from '../lib/types.ts';
 import { Progress } from './Progress.tsx';
 
 type View = 'progress' | 'sessions';
@@ -47,7 +48,13 @@ function SessionList({ data, reload }: { data: Data; reload: () => Promise<unkno
   const done = data.sessions.filter((s) => s.status === 'done').sort((a, b) => (a.date < b.date ? 1 : -1));
   // Show today's name for exercises renamed since they were logged.
   const currentName = new Map<string, string>();
-  for (const w of data.plan?.workouts ?? []) for (const x of w.exercises) currentName.set(x.id, x.name);
+  const kindOf = new Map<string, ExerciseKind>();
+  for (const w of data.plan?.workouts ?? []) {
+    for (const x of w.exercises) {
+      currentName.set(x.id, x.name);
+      kindOf.set(x.id, x.kind);
+    }
+  }
 
   return (
     <div>
@@ -58,6 +65,7 @@ function SessionList({ data, reload }: { data: Data; reload: () => Promise<unkno
             key={s.id}
             session={s}
             unit={unit}
+            kindOf={kindOf}
             onCancel={() => setEditing(null)}
             onSave={async (updated) => {
               await saveSession(updated);
@@ -77,11 +85,13 @@ function SessionList({ data, reload }: { data: Data; reload: () => Promise<unkno
               {s.entries.map((e, i) => {
                 const sets = e.sets.filter(isCompleted);
                 if (sets.length === 0) return null;
+                const kind: ExerciseKind = (e.exerciseId && kindOf.get(e.exerciseId)) || 'weight';
                 return (
                   <li key={i}>
                     <span>{(e.exerciseId && currentName.get(e.exerciseId)) || e.exercise}</span>
                     <span class="num">
-                      {sets.map((x) => `${fmt(x.weight)}×${x.reps}`).join(', ')} <span class="muted">{unit}</span>
+                      {sets.map((x) => setLabel(x, kind, unit)).join(', ')}
+                      {kind === 'weight' && <span class="muted"> {unit}</span>}
                     </span>
                   </li>
                 );
@@ -111,11 +121,12 @@ function SessionList({ data, reload }: { data: Data; reload: () => Promise<unkno
 interface EditorProps {
   session: Session;
   unit: string;
+  kindOf: Map<string, ExerciseKind>;
   onSave: (s: Session) => void | Promise<void>;
   onCancel: () => void;
 }
 
-function SessionEditor({ session, unit, onSave, onCancel }: EditorProps) {
+function SessionEditor({ session, unit, kindOf, onSave, onCancel }: EditorProps) {
   const [draft, setDraft] = useState<Session>(session);
   const [saving, setSaving] = useState(false);
 
@@ -168,8 +179,8 @@ function SessionEditor({ session, unit, onSave, onCancel }: EditorProps) {
           <div class="sets">
             <div class="set-row edit head">
               <span>Set</span>
-              <span>{unit}</span>
-              <span>Reps</span>
+              <span>{weightHeader(kindOf.get(entry.exerciseId ?? ''), unit)}</span>
+              <span>{repsHeader(kindOf.get(entry.exerciseId ?? ''))}</span>
               <span>
                 <span class="sr-only">Done</span>
               </span>

@@ -1,4 +1,4 @@
-import { migrateToV2 } from './migrate.ts';
+import { migrateData } from './migrate.ts';
 import type { Override, Plan, Session, Settings } from './types.ts';
 
 /** Everything the app stores, in one file. Version bumps when the shape changes. */
@@ -105,7 +105,7 @@ export function parseBackup(text: string): BackupResult {
   };
   // Format 1 has no exercise ids: upgrade it. Format 2 passes through unchanged.
   const plan = (v.plan as Plan | null) ?? null;
-  const m = migrateToV2({ plans: plan ? [plan] : [], sessions: v.sessions as Session[], overrides });
+  const m = migrateData({ plans: plan ? [plan] : [], sessions: v.sessions as Session[], overrides });
   return {
     ok: true,
     backup: {

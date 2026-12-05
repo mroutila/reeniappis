@@ -39,7 +39,7 @@ describe('parsePlan', () => {
     expect(r.plan.unit).toBe('kg');
     const { id, ...rest } = r.plan.workouts[0].exercises[1];
     expect(typeof id).toBe('string');
-    expect(rest).toEqual({ name: 'Leg press', sets: 3, repMin: 10, repMax: 12, increment: 5, start: 80 });
+    expect(rest).toEqual({ name: 'Leg press', kind: 'weight', sets: 3, repMin: 10, repMax: 12, increment: 5, start: 80 });
   });
 
   it('gives the same exercise in two workouts one id, and reuses known ids', () => {
@@ -58,6 +58,28 @@ describe('parsePlan', () => {
     if (!fromFile.ok) throw new Error('expected ok');
     expect(fromFile.plan.workouts[0].id).toBe('w1');
     expect(fromFile.plan.workouts[0].exercises[0].id).toBe('x1');
+  });
+
+  it('reads exercise types and notes, inferring the type when missing', () => {
+    const r = parsePlan({
+      name: 'T',
+      workouts: [{ name: 'A', notes: '  Keep it light  ', exercises: [
+        { name: 'Plank', kind: 'time', sets: 3, reps: [30, 45], increment: 5, start: 0, notes: 'Brace' },
+        { name: 'Dead bug', sets: 2, reps: [8, 10], increment: 0, start: 0 },
+        { name: 'Row', sets: 3, reps: [8, 10], increment: 2, start: 20 },
+      ] }],
+    });
+    if (!r.ok) throw new Error(r.errors.join(', '));
+    const [plank, bug, row] = r.plan.workouts[0].exercises;
+    expect(r.plan.workouts[0].notes).toBe('Keep it light');
+    expect(plank.kind).toBe('time');
+    expect(plank.increment).toBe(0);
+    expect(plank.notes).toBe('Brace');
+    expect(bug.kind).toBe('bodyweight');
+    expect(row.kind).toBe('weight');
+    expect(row.notes).toBe(undefined);
+    const bad = parsePlan({ name: 'T', workouts: [{ name: 'A', exercises: [{ name: 'X', kind: 'cardio', sets: 1, reps: [1, 2], increment: 0, start: 0 }] }] });
+    expect(bad.ok).toBe(false);
   });
 
   it('parses the sample plan', () => {
