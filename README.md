@@ -4,7 +4,7 @@ A free, simple gym log. Import your training plan as JSON, log your sets, and th
 
 Runs entirely in the browser. There's no server and no account, and all data stays on your device.
 
-**Status:** M1–M4 from the spec, workout planning P1–P5, body weight logging (W1) and meal plan step R1: import a meal plan and tick off today's meals in the Food tab. Next: R2 (meal plan editor and several meal plans).
+**Status:** M1–M4 from the spec, workout planning P1–P5, body weight logging (W1) and meal plan steps R1–R2: import or build meal plans in the app, keep several and switch between them, and tick off today's meals in the Food tab. Next: R3 (macro totals for the day and a chart in History).
 
 ## Run it
 
@@ -31,7 +31,7 @@ To try it on your phone on the same Wi-Fi, run `npm run dev -- --host` and open 
 
 ## Meal plan format
 
-See `sample-meal-plan.json`. Meals are `breakfast`, `snack`, `lunch`, `dinner`, `evening` (Finnish keys `aamupala`, `välipala`, `lounas`, `illallinen`, `iltapala` also work). Each food has `food` and optional `amount`, `unit`, `kcal`, `protein`, `carbs`, `fat`.
+See `sample-meal-plan.json`. Meals are `breakfast`, `snack`, `lunch`, `dinner`, `evening` (Finnish keys `aamupala`, `välipala`, `lounas`, `illallinen`, `iltapala` also work). A meal has `items` or `options` (alternatives, each with optional `name`, `notes`, macro totals and its own `items`). Each food has `food` and optional `amount`, `unit`, `kcal`, `protein`, `carbs`, `fat`. A plan can have daily `targets`. `maijan-ruokkis.json` is a full example with alternatives, instructions and targets.
 
 ## Plan format
 
@@ -96,6 +96,7 @@ src/
     calendar.ts      schedule → .ics calendar file
     weight.ts        body weight: 7-day average, summary, units
     meals.ts         meal plans: parsing, export, daily ticks
+    mealPlanEdit.ts  meal plan editor actions and checks
     migrate.ts       upgrade of older data to exercise ids
     pwa.ts           service worker, update and install prompts
     db.ts            IndexedDB via Dexie

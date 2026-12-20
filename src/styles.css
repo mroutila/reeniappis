@@ -381,3 +381,20 @@ details.calendar summary { min-height: 44px; display: flex; align-items: center;
   .set-row { grid-template-columns: 1.6rem minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 6px; }
   .tick { width: 44px; }
 }
+
+/* Meal plan editor */
+.card-off { opacity: 0.75; }
+.macro-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.macro-grid .field input { max-width: none; width: 100%; min-width: 0; }
+.option-edit { border-top: 1.5px solid var(--line); padding-top: 10px; margin: 10px 0; }
+.food-edit-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 10px; }
+.food-edit { display: grid; gap: 6px; padding-bottom: 10px; border-bottom: 1px dashed var(--line); }
+.food-edit input { min-height: 44px; padding: 0 8px; min-width: 0; width: 100%; }
+.food-edit-top { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem 3.5rem; gap: 6px; }
+.food-edit-bottom { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 6px; align-items: center; }
+.option-extra { margin-top: 8px; }
+@media (max-width: 420px) {
+  .macro-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .food-edit-bottom { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .food-edit-bottom .icon-row { grid-column: 1 / -1; justify-content: flex-end; }
+}

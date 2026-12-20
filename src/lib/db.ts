@@ -2,6 +2,7 @@ import Dexie, { type Table, type Transaction } from 'dexie';
 import type { Backup } from './backup.ts';
 import { migrateData } from './migrate.ts';
 import { normalizeMealPlan } from './meals.ts';
+import { activeMealAfterDelete } from './mealPlanEdit.ts';
 import { activeAfterDelete, activePlan } from './plans.ts';
 import { finishedDate } from './session.ts';
 import type { MealLog, MealPlan, Override, Plan, Session, Settings, WeightEntry } from './types.ts';
@@ -144,6 +145,23 @@ export async function saveMealPlan(plan: MealPlan, activate = true): Promise<voi
 }
 
 export const saveMealLog = (log: MealLog) => db.mealLogs.put(log);
+
+export async function setActiveMealPlan(id: string): Promise<void> {
+  const s = (await db.settings.get('settings')) ?? DEFAULT_SETTINGS;
+  await db.settings.put({ ...s, activeMealPlanId: id });
+}
+
+/** Delete a meal plan (ticked-off meals stay). If it was active, the newest remaining one takes over. */
+export async function deleteMealPlan(id: string): Promise<void> {
+  await db.transaction('rw', db.mealPlans, db.settings, async () => {
+    const plans = await db.mealPlans.toArray();
+    const s = (await db.settings.get('settings')) ?? DEFAULT_SETTINGS;
+    const next = activeMealAfterDelete(plans, id, s.activeMealPlanId);
+    await db.mealPlans.delete(id);
+    const { activeMealPlanId: _old, ...rest } = s;
+    await db.settings.put(next ? { ...rest, activeMealPlanId: next } : rest);
+  });
+}
 
 /** Mark a draft done (dated now) and clear the overrides it used: they apply to one session only. */
 export async function finishSession(s: Session): Promise<Session> {

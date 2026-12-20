@@ -1,7 +1,9 @@
 import { useState } from 'preact/hooks';
 import { downloadText } from '../lib/backup.ts';
 import type { Data } from '../lib/db.ts';
-import { saveMealPlan } from '../lib/db.ts';
+import { Confirm } from '../components/Confirm.tsx';
+import { deleteMealPlan, saveMealPlan, setActiveMealPlan } from '../lib/db.ts';
+import { duplicateMealPlan, newMealPlan } from '../lib/mealPlanEdit.ts';
 import {
   chosenOption, isEaten, itemLabel, mealLogFor, mealLogId, mealPlanToJson, optionLabel, optionMacroLine, parseMealPlan, plannedSlots, SLOTS,
 } from '../lib/meals.ts';
@@ -9,6 +11,12 @@ import { planFileName } from '../lib/plan.ts';
 import { sampleMealPlan } from '../lib/sampleMealPlan.ts';
 import type { MealLog, MealPlan } from '../lib/types.ts';
 import { dayKeyOf } from '../lib/weight.ts';
+import { MealPlanEditor } from './MealPlanEditor.tsx';
+
+interface Editing {
+  plan: MealPlan;
+  isNew: boolean;
+}
 
 const SAMPLE_JSON = `${JSON.stringify(sampleMealPlan, null, 2)}\n`;
 
@@ -22,6 +30,26 @@ interface Props {
 export function Food({ data, reload, onMealLog }: Props) {
   const plan = data.mealPlan;
   const today = dayKeyOf(new Date());
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [msg, setMsg] = useState('');
+
+  if (editing) {
+    return (
+      <MealPlanEditor
+        initial={editing.plan}
+        isNew={editing.isNew}
+        activateDefault={editing.isNew ? !plan : undefined}
+        onCancel={() => setEditing(null)}
+        onSave={async (p, activate) => {
+          await saveMealPlan(p, editing.isNew ? activate || !plan : false);
+          await reload();
+          setEditing(null);
+          setMsg(editing.isNew ? `Created "${p.name}".` : `Saved "${p.name}".`);
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
+  }
 
   if (!plan) {
     return (
@@ -29,9 +57,18 @@ export function Food({ data, reload, onMealLog }: Props) {
         <h2 class="h">Food</h2>
         <p class="lead-text">Follow your meal plan: the same five meals every day, ticked off as you eat them.</p>
         <MealPlanImport data={data} reload={reload} first />
+        <article class="card">
+          <h3>Or build one here</h3>
+          <p class="muted">Add your meals, alternatives and foods in the app. Macros are optional.</p>
+          <button type="button" class="btn" onClick={() => setEditing({ plan: newMealPlan(), isNew: true })}>
+            Create a meal plan
+          </button>
+        </article>
       </section>
     );
   }
+
+  const others = data.mealPlans.filter((m) => m.id !== plan.id).sort((a, b) => a.name.localeCompare(b.name));
 
   const slots = plannedSlots(plan);
   const eatenCount = slots.filter((s) => isEaten(data.mealLogs, today, s)).length;
@@ -42,6 +79,11 @@ export function Food({ data, reload, onMealLog }: Props) {
         <h2 class="h">Food</h2>
         <span class="muted">{plan.name}</span>
       </div>
+      {msg && (
+        <p class="ok" role="status">
+          ✓ {msg}
+        </p>
+      )}
       <p class="food-progress">
         <strong>
           {eatenCount} of {slots.length}
@@ -116,16 +158,93 @@ export function Food({ data, reload, onMealLog }: Props) {
         );
       })}
 
-      <article class="card">
-        <h3>Meal plan</h3>
+      <h3 class="section-title">Meal plans</h3>
+      <article class="card featured">
+        <p class="eyebrow">In use</p>
+        <h3>{plan.name}</h3>
+        <p class="muted">{planSummary(plan)}</p>
+        <div class="row">
+          <button type="button" class="btn" onClick={() => setEditing({ plan, isNew: false })}>
+            Edit
+          </button>
+          <button type="button" class="btn ghost" onClick={() => setEditing({ plan: duplicateMealPlan(plan), isNew: true })}>
+            Duplicate
+          </button>
+        </div>
         <ExportMealPlan plan={plan} />
+        <Confirm
+          label="Delete meal plan"
+          question={`Delete "${plan.name}"?${others.length ? ' Your newest other meal plan takes over.' : ''} Meals you've ticked off are kept.`}
+          confirmLabel="Delete meal plan"
+          onConfirm={async () => {
+            await deleteMealPlan(plan.id);
+            await reload();
+            setMsg(`Deleted "${plan.name}".`);
+          }}
+        />
+      </article>
+
+      {others.map((m) => (
+        <article class="card" key={m.id}>
+          <h3>{m.name}</h3>
+          <p class="muted">{planSummary(m)}</p>
+          <div class="row">
+            <button
+              type="button"
+              class="btn"
+              onClick={async () => {
+                await setActiveMealPlan(m.id);
+                await reload();
+                setMsg(`"${m.name}" is now your meal plan.`);
+                window.scrollTo(0, 0);
+              }}
+            >
+              Use this meal plan
+            </button>
+            <button type="button" class="btn ghost" onClick={() => setEditing({ plan: m, isNew: false })}>
+              Edit
+            </button>
+            <button type="button" class="btn ghost" onClick={() => setEditing({ plan: duplicateMealPlan(m), isNew: true })}>
+              Duplicate
+            </button>
+          </div>
+          <ExportMealPlan plan={m} />
+          <Confirm
+            label="Delete meal plan"
+            question={`Delete "${m.name}"? Meals you've ticked off are kept.`}
+            confirmLabel="Delete meal plan"
+            onConfirm={async () => {
+              await deleteMealPlan(m.id);
+              await reload();
+              setMsg(`Deleted "${m.name}".`);
+            }}
+          />
+        </article>
+      ))}
+
+      <article class="card">
+        <h3>Add a meal plan</h3>
+        <p class="muted">Keep several, e.g. one for training days or a cut, and switch between them. Your ticked-off meals stay.</p>
+        <button type="button" class="btn" onClick={() => setEditing({ plan: newMealPlan(), isNew: true })}>
+          Create a meal plan
+        </button>
         <details>
-          <summary>Import a different meal plan</summary>
+          <summary>Import a meal plan</summary>
           <MealPlanImport data={data} reload={reload} first={false} />
         </details>
       </article>
     </section>
   );
+}
+
+/** "5 meals · 13 alternatives · 2800 kcal target" */
+function planSummary(p: MealPlan): string {
+  const slots = plannedSlots(p);
+  const options = slots.reduce((n, s) => n + (p.meals[s]?.options.length ?? 0), 0);
+  const parts = [`${slots.length} meal${slots.length === 1 ? '' : 's'}`];
+  if (options > slots.length) parts.push(`${options} alternatives`);
+  if (p.targets?.kcal) parts.push(`${p.targets.kcal} kcal target`);
+  return parts.join(' · ');
 }
 
 function ExportMealPlan({ plan }: { plan: MealPlan }) {
