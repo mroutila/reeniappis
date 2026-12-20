@@ -3,7 +3,7 @@ import type { Backup } from './backup.ts';
 import { migrateData } from './migrate.ts';
 import { activeAfterDelete, activePlan } from './plans.ts';
 import { finishedDate } from './session.ts';
-import type { Override, Plan, Session, Settings } from './types.ts';
+import type { Override, Plan, Session, Settings, WeightEntry } from './types.ts';
 
 // Typed with an intersection rather than class fields, so bundlers can't
 // overwrite Dexie's table properties with undefined class-field initialisers.
@@ -12,6 +12,7 @@ export type DB = Dexie & {
   sessions: Table<Session, string>;
   overrides: Table<Override, string>;
   settings: Table<Settings, string>;
+  weights: Table<WeightEntry, string>;
 };
 
 export const db = new Dexie('reeniappi') as DB;
@@ -37,6 +38,8 @@ const upgrade = async (tx: Transaction) => {
 };
 db.version(2).stores(SCHEMA).upgrade(upgrade);
 db.version(3).stores(SCHEMA).upgrade(upgrade);
+// Version 4: body weight log, one reading per local day.
+db.version(4).stores({ ...SCHEMA, weights: 'date' });
 
 export const DEFAULT_SETTINGS: Settings = { id: 'settings', unit: 'kg', progressionMode: 'any', theme: 'system' };
 
@@ -45,20 +48,23 @@ export interface Data {
   plan: Plan | null;
   /** Every saved plan. */
   plans: Plan[];
+  /** Body weight readings, any order. */
+  weights: WeightEntry[];
   sessions: Session[];
   overrides: Override[];
   settings: Settings;
 }
 
 export async function loadAll(): Promise<Data> {
-  const [plans, sessions, overrides, settings] = await Promise.all([
+  const [plans, sessions, overrides, settings, weights] = await Promise.all([
     db.plans.toArray(),
     db.sessions.toArray(),
     db.overrides.toArray(),
     db.settings.get('settings'),
+    db.weights.toArray(),
   ]);
   const s = settings ?? DEFAULT_SETTINGS;
-  return { plan: activePlan(plans, s.activePlanId), plans, sessions, overrides, settings: s };
+  return { plan: activePlan(plans, s.activePlanId), plans, sessions, overrides, settings: s, weights };
 }
 
 /** Add or update a plan. With `activate`, it becomes the plan Train uses. History is shared by all plans. */
@@ -102,6 +108,9 @@ export async function discardSession(s: Session): Promise<void> {
 }
 export const saveOverride = (o: Override) => db.overrides.put(o);
 export const saveSettings = (s: Settings) => db.settings.put(s);
+/** Save a reading; a second one on the same day replaces the first. */
+export const saveWeight = (w: WeightEntry) => db.weights.put(w);
+export const deleteWeight = (date: string) => db.weights.delete(date);
 
 /** Mark a draft done (dated now) and clear the overrides it used: they apply to one session only. */
 export async function finishSession(s: Session): Promise<Session> {
@@ -115,9 +124,10 @@ export async function finishSession(s: Session): Promise<Session> {
 
 /** Replace everything on this device with a backup's contents. */
 export async function restoreBackup(b: Backup): Promise<void> {
-  await db.transaction('rw', [db.plans, db.sessions, db.overrides, db.settings], async () => {
-    await Promise.all([db.plans.clear(), db.sessions.clear(), db.overrides.clear(), db.settings.clear()]);
+  await db.transaction('rw', [db.plans, db.sessions, db.overrides, db.settings, db.weights], async () => {
+    await Promise.all([db.plans.clear(), db.sessions.clear(), db.overrides.clear(), db.settings.clear(), db.weights.clear()]);
     await db.plans.bulkPut(b.plans);
+    await db.weights.bulkPut(b.weights);
     await db.sessions.bulkPut(b.sessions);
     await db.overrides.bulkPut(b.overrides);
     await db.settings.put(b.settings);
@@ -125,8 +135,8 @@ export async function restoreBackup(b: Backup): Promise<void> {
 }
 
 export async function resetAll(): Promise<void> {
-  await db.transaction('rw', [db.plans, db.sessions, db.overrides, db.settings], async () => {
-    await Promise.all([db.plans.clear(), db.sessions.clear(), db.overrides.clear(), db.settings.clear()]);
+  await db.transaction('rw', [db.plans, db.sessions, db.overrides, db.settings, db.weights], async () => {
+    await Promise.all([db.plans.clear(), db.sessions.clear(), db.overrides.clear(), db.settings.clear(), db.weights.clear()]);
   });
 }
 

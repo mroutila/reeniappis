@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { Confirm } from '../components/Confirm.tsx';
 import { NumInput } from '../components/NumInput.tsx';
+import { WeightHistory, WeightLog } from '../components/WeightView.tsx';
 import type { Data } from '../lib/db.ts';
 import { deleteSession, saveSession } from '../lib/db.ts';
 import { toDateInput, withDateInput } from '../lib/history.ts';
@@ -11,33 +12,40 @@ import { repsHeader, setLabel, weightHeader } from '../lib/kind.ts';
 import type { ExerciseKind } from '../lib/types.ts';
 import { Progress } from './Progress.tsx';
 
-type View = 'progress' | 'sessions';
+type View = 'progress' | 'weight' | 'sessions';
 
+/** All charts live here: training progress and body weight. Body weight is logged here too. */
 export function History({ data, reload }: { data: Data; reload: () => Promise<unknown> }) {
   const [view, setView] = useState<View>('progress');
   const done = data.sessions.filter((s) => s.status === 'done');
-
-  if (done.length === 0) {
-    return (
-      <section class="empty">
-        <h2>No workouts yet</h2>
-        <p>Finished workouts and your progress charts show up here.</p>
-      </section>
-    );
-  }
+  const tabs: { id: View; label: string }[] = [
+    { id: 'progress', label: 'Progress' },
+    { id: 'weight', label: 'Weight' },
+    { id: 'sessions', label: `Workouts (${done.length})` },
+  ];
 
   return (
     <section>
       <h2 class="h">History</h2>
+      <WeightLog data={data} reload={reload} />
       <div class="seg" role="group" aria-label="History view">
-        <button type="button" aria-pressed={view === 'progress'} class={view === 'progress' ? 'on' : ''} onClick={() => setView('progress')}>
-          Progress
-        </button>
-        <button type="button" aria-pressed={view === 'sessions'} class={view === 'sessions' ? 'on' : ''} onClick={() => setView('sessions')}>
-          Workouts ({done.length})
-        </button>
+        {tabs.map((t) => (
+          <button type="button" key={t.id} aria-pressed={view === t.id} class={view === t.id ? 'on' : ''} onClick={() => setView(t.id)}>
+            {t.label}
+          </button>
+        ))}
       </div>
-      {view === 'progress' ? <Progress data={data} /> : <SessionList data={data} reload={reload} />}
+      {view === 'progress' && <Progress data={data} />}
+      {view === 'weight' && <WeightHistory data={data} reload={reload} />}
+      {view === 'sessions' &&
+        (done.length > 0 ? (
+          <SessionList data={data} reload={reload} />
+        ) : (
+          <section class="empty small">
+            <h2>No workouts yet</h2>
+            <p>Finished workouts show up here, and you can edit them.</p>
+          </section>
+        ))}
     </section>
   );
 }

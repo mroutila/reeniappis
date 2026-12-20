@@ -332,6 +332,22 @@ details.calendar summary { min-height: 44px; display: flex; align-items: center;
 .scroll { overflow-x: auto; }
 .empty.small { padding-top: 8vh; }
 
+/* Body weight */
+.weight-row { display: flex; align-items: flex-end; gap: 8px; }
+.weight-row label { display: grid; gap: 4px; }
+.weight-log p { margin: 6px 0 0; }
+.chart .mark.loose { fill: color-mix(in srgb, var(--accent) 30%, var(--card)); stroke: var(--accent); stroke-width: 1.5; }
+.chart .series.trend { stroke-width: 2.5; }
+.key-reading, .key-line { display: inline-block; margin-left: 6px; }
+.key-reading { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--accent); background: color-mix(in srgb, var(--accent) 30%, var(--card)); }
+.key-line { width: 18px; height: 3px; border-radius: 2px; background: var(--accent); }
+.weight-list { list-style: none; margin: 0; padding: 0; }
+.weight-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.weight-item .row.tight { grid-column: 1 / -1; margin-top: 0; }
+.weight-item.editing-row { grid-template-columns: 1fr; }
+.weight-item .num-in { width: 120px; }
+.btn.small { min-height: 40px; padding: 0 12px; font-size: 0.9rem; }
+
 /* Session editor */
 .editing { border: 2px solid var(--ink); }
 .field { display: grid; gap: 4px; margin-bottom: 8px; }

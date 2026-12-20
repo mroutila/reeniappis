@@ -72,6 +72,14 @@ export interface Session {
   entries: Entry[];
 }
 
+/** One body weight reading per local day. */
+export interface WeightEntry {
+  /** Local calendar day, "YYYY-MM-DD". */
+  date: string;
+  weight: number;
+  unit: Unit;
+}
+
 export interface Override {
   /** The exercise id (an exercise name in data from before ids existed). Kept as `exercise` so the stored key doesn't change. */
   exercise: string;

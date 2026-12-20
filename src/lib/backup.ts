@@ -1,13 +1,14 @@
 import { migrateData } from './migrate.ts';
-import type { Override, Plan, Session, Settings } from './types.ts';
+import type { Override, Plan, Session, Settings, WeightEntry } from './types.ts';
 
 /** Everything the app stores, in one file. Version bumps when the shape changes. */
 export interface Backup {
   app: 'reeniappi';
-  /** 1 = before exercise ids, 2 = one plan (both upgraded on import), 3 = all plans. */
-  version: 3;
+  /** 1 = before exercise ids, 2 = one plan, 3 = all plans (all upgraded on import), 4 = with body weight. */
+  version: 4;
   exportedAt: string;
   plans: Plan[];
+  weights: WeightEntry[];
   sessions: Session[];
   overrides: Override[];
   settings: Settings;
@@ -16,14 +17,15 @@ export interface Backup {
 export type BackupResult = { ok: true; backup: Backup } | { ok: false; error: string };
 
 export function makeBackup(
-  data: { plans: Plan[]; sessions: Session[]; overrides: Override[]; settings: Settings },
+  data: { plans: Plan[]; sessions: Session[]; overrides: Override[]; settings: Settings; weights?: WeightEntry[] },
   now: Date = new Date(),
 ): Backup {
   return {
     app: 'reeniappi',
-    version: 3,
+    version: 4,
     exportedAt: now.toISOString(),
     plans: data.plans,
+    weights: data.weights ?? [],
     sessions: data.sessions,
     overrides: data.overrides,
     settings: data.settings,
@@ -94,11 +96,11 @@ export function parseBackup(text: string): BackupResult {
   if (!isObj(v) || v.app !== 'reeniappi') {
     return { ok: false, error: "This isn't a Reeniäppi backup. To load a training plan, use the Plan tab." };
   }
-  if (v.version !== 1 && v.version !== 2 && v.version !== 3) {
+  if (v.version !== 1 && v.version !== 2 && v.version !== 3 && v.version !== 4) {
     return { ok: false, error: `This backup is from a newer version of the app (format ${String(v.version)}).` };
   }
   // Formats 1–2 hold one plan; format 3 holds all of them.
-  const rawPlans: unknown[] = v.version === 3 ? (Array.isArray(v.plans) ? v.plans : [null]) : v.plan == null ? [] : [v.plan];
+  const rawPlans: unknown[] = v.version === 3 || v.version === 4 ? (Array.isArray(v.plans) ? v.plans : [null]) : v.plan == null ? [] : [v.plan];
   if (!rawPlans.every(validPlan)) return { ok: false, error: 'A plan in this backup is damaged.' };
   if (!Array.isArray(v.sessions) || !v.sessions.every(validSession)) return { ok: false, error: 'The workouts in this backup are damaged.' };
   const overrides = Array.isArray(v.overrides)
@@ -121,13 +123,21 @@ export function parseBackup(text: string): BackupResult {
   for (const p of plans) if (p.schedule !== undefined && !validSchedule(p.schedule)) delete p.schedule;
   const m = migrateData({ plans, sessions: v.sessions as Session[], overrides });
   if (typeof s.activePlanId === 'string' && m.plans.some((p) => p.id === s.activePlanId)) settings.activePlanId = s.activePlanId;
+  // Body weight arrived in format 4; damaged readings are skipped rather than rejecting the backup.
+  const weights: WeightEntry[] = Array.isArray(v.weights)
+    ? v.weights.filter(
+        (w): w is WeightEntry =>
+          isObj(w) && typeof w.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(w.date) && isNum(w.weight) && w.weight > 0 && (w.unit === 'kg' || w.unit === 'lb'),
+      )
+    : [];
   return {
     ok: true,
     backup: {
       app: 'reeniappi',
-      version: 3,
+      version: 4,
       exportedAt: typeof v.exportedAt === 'string' ? v.exportedAt : '',
       plans: m.plans,
+      weights,
       sessions: m.sessions,
       overrides: m.overrides,
       settings,
@@ -178,7 +188,7 @@ export function backupDue(settings: Settings, sessions: Session[], now: Date = n
 
 /** The backup file's contents, stamped with the time it's made. */
 export function backupJson(
-  data: { plans: Plan[]; sessions: Session[]; overrides: Override[]; settings: Settings },
+  data: { plans: Plan[]; sessions: Session[]; overrides: Override[]; settings: Settings; weights?: WeightEntry[] },
   now: Date = new Date(),
 ): string {
   const at = now.toISOString();

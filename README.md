@@ -4,7 +4,7 @@ A free, simple gym log. Import your training plan as JSON, log your sets, and th
 
 Runs entirely in the browser. There's no server and no account, and all data stays on your device.
 
-**Status:** M1–M4 from the spec and the workout-planning phase P1–P5: in-app plan editor, exercise types and notes, weekday/rotation schedules, multiple plans, and calendar (.ics) export. Plus a backup reminder.
+**Status:** M1–M4 from the spec and the workout-planning phase P1–P5: in-app plan editor, exercise types and notes, weekday/rotation schedules, multiple plans, and calendar (.ics) export. Plus a backup reminder. Body weight logging (W1) with a 7-day average chart in History. Next: the meal plan (R1–R4).
 
 ## Run it
 
@@ -73,7 +73,7 @@ Icons live in `public/`; regenerate them with `python3 build/make-icons.py publi
 
 ## Backups
 
-Settings → Backup exports everything (all plans, workouts, settings) as one JSON file, and imports it again after showing what it contains. Use it to move to a new phone, or between the browser and the installed app on iPhone, which may keep separate storage.
+Settings → Backup exports everything (all plans, workouts, body weight, settings) as one JSON file, and imports it again after showing what it contains. Use it to move to a new phone, or between the browser and the installed app on iPhone, which may keep separate storage.
 
 ## Project layout
 
@@ -90,6 +90,7 @@ src/
     schedule.ts      weekday/rotation schedules, today's workout
     plans.ts         active plan, duplicate, delete
     calendar.ts      schedule → .ics calendar file
+    weight.ts        body weight: 7-day average, summary, units
     migrate.ts       upgrade of older data to exercise ids
     pwa.ts           service worker, update and install prompts
     db.ts            IndexedDB via Dexie
