@@ -11,16 +11,20 @@ import type { Session, SetLog } from '../lib/types.ts';
 import { repsHeader, setLabel, weightHeader } from '../lib/kind.ts';
 import type { ExerciseKind } from '../lib/types.ts';
 import { Progress } from './Progress.tsx';
+import { MacroBars } from '../components/MacroBars.tsx';
+import { dayTotals } from '../lib/mealDay.ts';
+import { dayKeyOf } from '../lib/weight.ts';
 
-type View = 'progress' | 'weight' | 'sessions';
+type View = 'progress' | 'weight' | 'food' | 'sessions';
 
-/** All charts live here: training progress and body weight. Body weight is logged here too. */
+/** All charts live here: training progress, body weight and food. Body weight is logged here too. */
 export function History({ data, reload }: { data: Data; reload: () => Promise<unknown> }) {
   const [view, setView] = useState<View>('progress');
   const done = data.sessions.filter((s) => s.status === 'done');
   const tabs: { id: View; label: string }[] = [
     { id: 'progress', label: 'Progress' },
     { id: 'weight', label: 'Weight' },
+    { id: 'food', label: 'Food' },
     { id: 'sessions', label: `Workouts (${done.length})` },
   ];
 
@@ -37,6 +41,7 @@ export function History({ data, reload }: { data: Data; reload: () => Promise<un
       </div>
       {view === 'progress' && <Progress data={data} />}
       {view === 'weight' && <WeightHistory data={data} reload={reload} />}
+      {view === 'food' && <FoodToday data={data} />}
       {view === 'sessions' &&
         (done.length > 0 ? (
           <SessionList data={data} reload={reload} />
@@ -47,6 +52,38 @@ export function History({ data, reload }: { data: Data; reload: () => Promise<un
           </section>
         ))}
     </section>
+  );
+}
+
+/** Today's meals against the plan: one bar per macro, or meals eaten when the plan has no macros. */
+function FoodToday({ data }: { data: Data }) {
+  const plan = data.mealPlan;
+  if (!plan) {
+    return (
+      <section class="empty small">
+        <h2>No meal plan yet</h2>
+        <p>Add a meal plan in the Food tab, and today's meals show here against the plan.</p>
+      </section>
+    );
+  }
+  const totals = dayTotals(plan, data.mealLogs, dayKeyOf(new Date()));
+  return (
+    <article class="card">
+      <div class="card-head">
+        <h3>Today</h3>
+        <span class="muted nowrap">
+          {totals.mealsEaten} of {totals.mealsPlanned} meals eaten
+        </span>
+      </div>
+      <MacroBars totals={totals} />
+      <p class="muted">
+        {totals.macros.length === 0
+          ? "This meal plan has no macros, so the chart counts meals eaten."
+          : totals.plannedFrom === 'targets'
+            ? `Measured against the daily targets of "${plan.name}". Only meals marked eaten count, with today's changes.`
+            : `Measured against today's chosen meals in "${plan.name}". Only meals marked eaten count, with today's changes.`}
+      </p>
+    </article>
   );
 }
 

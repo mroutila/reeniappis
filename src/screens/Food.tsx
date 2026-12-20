@@ -9,9 +9,13 @@ import {
 } from '../lib/meals.ts';
 import { planFileName } from '../lib/plan.ts';
 import { sampleMealPlan } from '../lib/sampleMealPlan.ts';
-import type { MealLog, MealPlan } from '../lib/types.ts';
+import type { MealLog, MealOption, MealPlan } from '../lib/types.ts';
 import { dayKeyOf } from '../lib/weight.ts';
 import { MealPlanEditor } from './MealPlanEditor.tsx';
+import { NumInput } from '../components/NumInput.tsx';
+import { dayItems, dayTotals, eatenMacro, hasChanges, MACRO_LABELS, macroUnit, resetDay, withAmount, withExtras } from '../lib/mealDay.ts';
+import { MACROS, MAX_FOOD_NAME, MAX_ITEMS } from '../lib/meals.ts';
+import type { FoodItem, Meal, MealSlot } from '../lib/types.ts';
 
 interface Editing {
   plan: MealPlan;
@@ -72,6 +76,10 @@ export function Food({ data, reload, onMealLog }: Props) {
 
   const slots = plannedSlots(plan);
   const eatenCount = slots.filter((s) => isEaten(data.mealLogs, today, s)).length;
+  const totals = dayTotals(plan, data.mealLogs, today);
+  const dayLine = totals.macros
+    .map((m) => `${m.macro === 'kcal' ? '' : `${MACRO_LABELS[m.macro]} `}${Math.round(m.eaten)} / ${Math.round(m.planned)} ${macroUnit(m.macro)}`)
+    .join(' · ');
 
   return (
     <section>
@@ -90,72 +98,12 @@ export function Food({ data, reload, onMealLog }: Props) {
         </strong>{' '}
         meals eaten today
       </p>
+      {dayLine && <p class="day-total muted">{dayLine}</p>}
 
       {slots.map((slot) => {
         const meal = plan.meals[slot];
         if (!meal) return null;
-        const eaten = isEaten(data.mealLogs, today, slot);
-        const label = SLOTS.find((s) => s.key === slot)?.label ?? slot;
-        const option = chosenOption(data.mealLogs, today, slot, meal);
-        const chosen = meal.options[option] ?? meal.options[0];
-        const items = chosen?.items ?? [];
-        const macros = chosen ? optionMacroLine(chosen) : '';
-        const log = (patch: { eaten?: boolean; option?: number }) =>
-          onMealLog({
-            id: mealLogId(today, slot),
-            date: today,
-            slot,
-            eaten: patch.eaten ?? mealLogFor(data.mealLogs, today, slot)?.eaten ?? false,
-            option: patch.option ?? option,
-          });
-        return (
-          <article class={`card meal${eaten ? ' card-done' : ''}`} key={slot}>
-            <div class="card-head">
-              <h3>{label}</h3>
-              <button
-                type="button"
-                class={`tick wide-tick${eaten ? ' on' : ''}`}
-                aria-pressed={eaten}
-                aria-label={`${label} eaten`}
-                onClick={() => log({ eaten: !eaten })}
-              >
-                {eaten ? '✓ Eaten' : 'Mark eaten'}
-              </button>
-            </div>
-            {meal.notes && <p class="note">{meal.notes}</p>}
-            {meal.options.length > 1 && (
-              <div class="options" role="group" aria-label={`${label} options`}>
-                {meal.options.map((o, i) => (
-                  <button
-                    type="button"
-                    key={i}
-                    class={`option-chip${i === option ? ' on' : ''}`}
-                    aria-pressed={i === option}
-                    onClick={() => i !== option && log({ option: i })}
-                  >
-                    {optionLabel(o, i)}
-                  </button>
-                ))}
-              </div>
-            )}
-            {items.length > 0 ? (
-              <ul class="food-list">
-                {items.map((it, i) => (
-                  <li key={i}>{itemLabel(it)}</li>
-                ))}
-              </ul>
-            ) : (
-              <p class="muted">No foods listed.</p>
-            )}
-            {macros && <p class="muted macro-line">{macros}</p>}
-            {chosen?.notes && (
-              <details class="option-notes">
-                <summary>Instructions</summary>
-                <p>{chosen.notes}</p>
-              </details>
-            )}
-          </article>
-        );
+        return <MealCard key={slot} meal={meal} slot={slot} today={today} logs={data.mealLogs} onMealLog={onMealLog} />;
       })}
 
       <h3 class="section-title">Meal plans</h3>
@@ -234,6 +182,258 @@ export function Food({ data, reload, onMealLog }: Props) {
         </details>
       </article>
     </section>
+  );
+}
+
+interface MealCardProps {
+  meal: Meal;
+  slot: MealSlot;
+  today: string;
+  logs: MealLog[];
+  onMealLog: (log: MealLog) => void;
+}
+
+/** One of today's meals: pick the alternative, tick it eaten, and change amounts for today. */
+function MealCard({ meal, slot, today, logs, onMealLog }: MealCardProps) {
+  const [editing, setEditing] = useState(false);
+  const current = mealLogFor(logs, today, slot);
+  const eaten = !!current?.eaten;
+  const label = SLOTS.find((s) => s.key === slot)?.label ?? slot;
+  const option = chosenOption(logs, today, slot, meal);
+  const chosen = meal.options[option] ?? meal.options[0];
+  const base: MealLog = current ?? { id: mealLogId(today, slot), date: today, slot, eaten: false };
+  const save = (next: MealLog) => onMealLog({ ...next, option: next.option ?? option });
+  const items = chosen ? dayItems(chosen, current) : [];
+  const changed = hasChanges(current);
+  const macros = !chosen ? '' : changed ? dayMacroLine(chosen, current) : optionMacroLine(chosen);
+
+  return (
+    <article class={`card meal${eaten ? ' card-done' : ''}`}>
+      <div class="card-head">
+        <h3>{label}</h3>
+        <button
+          type="button"
+          class={`tick wide-tick${eaten ? ' on' : ''}`}
+          aria-pressed={eaten}
+          aria-label={`${label} eaten`}
+          onClick={() => save({ ...base, eaten: !eaten })}
+        >
+          {eaten ? '✓ Eaten' : 'Mark eaten'}
+        </button>
+      </div>
+      {meal.notes && <p class="note">{meal.notes}</p>}
+      {meal.options.length > 1 && (
+        <div class="options" role="group" aria-label={`${label} options`}>
+          {meal.options.map((o, i) => (
+            <button
+              type="button"
+              key={i}
+              class={`option-chip${i === option ? ' on' : ''}`}
+              aria-pressed={i === option}
+              onClick={() => {
+                if (i === option) return;
+                // Changed amounts belong to the alternative they were made for; extras stay.
+                const { changes: _c, ...rest } = base;
+                save({ ...rest, option: i });
+              }}
+            >
+              {optionLabel(o, i)}
+            </button>
+          ))}
+        </div>
+      )}
+      {items.length > 0 ? (
+        <ul class="food-list">
+          {items.map((d, i) => (
+            <li key={i} class={d.extra ? 'extra' : d.plannedAmount !== undefined ? 'changed' : undefined}>
+              {itemLabel(d.item)}
+              {d.plannedAmount !== undefined && (
+                <span class="was">
+                  {' '}
+                  (plan {Math.round(d.plannedAmount * 10) / 10}
+                  {d.item.unit ? ` ${d.item.unit}` : ''})
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="muted">No foods listed.</p>
+      )}
+      {macros && (
+        <p class="muted macro-line">
+          {changed ? 'Today: ' : ''}
+          {macros}
+        </p>
+      )}
+      {chosen?.notes && (
+        <details class="option-notes">
+          <summary>Instructions</summary>
+          <p>{chosen.notes}</p>
+        </details>
+      )}
+      {chosen && !editing && (
+        <div class="row">
+          <button type="button" class="btn ghost" onClick={() => setEditing(true)}>
+            {changed ? 'Edit today’s changes' : 'Change for today'}
+          </button>
+        </div>
+      )}
+      {chosen && editing && (
+        <DayEditor
+          option={chosen}
+          log={{ ...base, option }}
+          label={label}
+          onChange={save}
+          onDone={() => setEditing(false)}
+        />
+      )}
+    </article>
+  );
+}
+
+function dayMacroLine(o: MealOption, log: MealLog | undefined): string {
+  return MACROS.map((m) => {
+    const v = eatenMacro(o, log, m);
+    if (v === undefined) return '';
+    return m === 'kcal' ? `${v} kcal` : `${m === 'protein' ? 'P' : m === 'carbs' ? 'C' : 'F'} ${v} g`;
+  })
+    .filter(Boolean)
+    .join(' · ');
+}
+
+interface DayEditorProps {
+  option: MealOption;
+  log: MealLog;
+  label: string;
+  onChange: (log: MealLog) => void;
+  onDone: () => void;
+}
+
+const EMPTY_EXTRA: FoodItem = { name: '', unit: 'g' };
+
+/** Today only: change how much of each food, or add foods. The plan itself doesn't change. */
+function DayEditor({ option, log, label, onChange, onDone }: DayEditorProps) {
+  const [extra, setExtra] = useState<FoodItem>(EMPTY_EXTRA);
+  const extras = log.extras ?? [];
+  const perMealOnly = option.items.every((it) => MACROS.every((m) => it[m] === undefined)) && MACROS.some((m) => option[m] !== undefined);
+  const setField = (patch: Partial<FoodItem>) =>
+    setExtra((e) => {
+      const next: FoodItem = { ...e };
+      for (const [k, v] of Object.entries(patch)) {
+        if (v === undefined) delete (next as unknown as Record<string, unknown>)[k];
+        else (next as unknown as Record<string, unknown>)[k] = v;
+      }
+      return next;
+    });
+
+  return (
+    <div class="day-edit">
+      <p class="muted">Changes apply to today only. The meal plan stays as it is.</p>
+      {option.items.map((it, i) =>
+        it.amount === undefined ? null : (
+          <div class="day-edit-row" key={i}>
+            <span>{it.name}</span>
+            <NumInput
+              label={`${label}, ${it.name}, amount today`}
+              placeholder={String(it.amount)}
+              value={log.changes?.[String(i)] ?? it.amount}
+              onCommit={(v) => v != null && onChange(withAmount(log, option, i, v))}
+            />
+            <span class="unit">{it.unit ?? ''}</span>
+          </div>
+        ),
+      )}
+      {perMealOnly && (
+        <p class="muted">This meal's macros are given for the whole meal, so changed amounts don't change its totals. Extra foods with macros do add.</p>
+      )}
+
+      {extras.length > 0 && (
+        <>
+          <h4 class="sub">Added today</h4>
+          {extras.map((x, i) => (
+            <div class="day-edit-row" key={i}>
+              <span>{itemLabel(x)}</span>
+              <span class="muted">{x.kcal !== undefined ? `${x.kcal} kcal` : ''}</span>
+              <button
+                type="button"
+                class="icon-btn"
+                aria-label={`Remove ${x.name}`}
+                onClick={() => onChange(withExtras(log, extras.filter((_, j) => j !== i)))}
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+        </>
+      )}
+
+      {extras.length < MAX_ITEMS && (
+        <div class="extra-form">
+          <h4 class="sub">Add a food</h4>
+          <div class="food-edit-top">
+            <input
+              type="text"
+              maxLength={MAX_FOOD_NAME}
+              aria-label="Food name"
+              placeholder="Food, e.g. Banana"
+              value={extra.name}
+              onInput={(e) => setField({ name: e.currentTarget.value })}
+            />
+            <NumInput label="Amount" placeholder="Amount" value={extra.amount ?? null} onCommit={(v) => setField({ amount: v ?? undefined })} />
+            <input
+              type="text"
+              class="unit-in"
+              maxLength={12}
+              aria-label="Unit"
+              placeholder="g"
+              value={extra.unit ?? ''}
+              onInput={(e) => setField({ unit: e.currentTarget.value.trim() ? e.currentTarget.value.trim() : undefined })}
+            />
+          </div>
+          <div class="macro-grid">
+            {MACROS.map((m) => (
+              <NumInput
+                key={m}
+                label={`${MACRO_LABELS[m]} (${macroUnit(m)})`}
+                placeholder={m === 'kcal' ? 'kcal' : `${m[0].toUpperCase()} g`}
+                value={extra[m] ?? null}
+                onCommit={(v) => setField({ [m]: v ?? undefined })}
+              />
+            ))}
+          </div>
+          <button
+            type="button"
+            class="btn ghost"
+            disabled={!extra.name.trim()}
+            onClick={() => {
+              onChange(withExtras(log, [...extras, { ...extra, name: extra.name.trim() }]));
+              setExtra(EMPTY_EXTRA);
+            }}
+          >
+            + Add to today
+          </button>
+        </div>
+      )}
+
+      <div class="row">
+        <button type="button" class="btn" onClick={onDone}>
+          Done
+        </button>
+        {hasChanges(log) && (
+          <button
+            type="button"
+            class="btn ghost"
+            onClick={() => {
+              onChange(resetDay(log));
+              setExtra(EMPTY_EXTRA);
+            }}
+          >
+            Back to plan
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 

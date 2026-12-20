@@ -1,5 +1,5 @@
 import { migrateData } from './migrate.ts';
-import { normalizeMealPlan, SLOTS } from './meals.ts';
+import { MAX_ITEMS, normalizeMealPlan, parseItems, SLOTS } from './meals.ts';
 import type { MealLog, MealPlan, Override, Plan, Session, Settings, WeightEntry } from './types.ts';
 
 /** Everything the app stores, in one file. Version bumps when the shape changes. */
@@ -94,6 +94,22 @@ function validPlan(v: unknown): boolean {
   );
 }
 
+
+/** Today's changes on a meal tick (R3): damaged amounts or extra foods are dropped, the tick is kept. */
+function cleanDayChanges(l: MealLog): MealLog {
+  const { changes, extras, ...rest } = l as MealLog & { changes?: unknown; extras?: unknown };
+  const out: MealLog = rest;
+  if (isObj(changes)) {
+    const ok = Object.entries(changes).filter(([k, v]) => /^\d+$/.test(k) && isNum(v) && v >= 0);
+    if (ok.length) out.changes = Object.fromEntries(ok) as Record<string, number>;
+  }
+  if (Array.isArray(extras)) {
+    const errors: string[] = [];
+    const items = parseItems(extras.slice(0, MAX_ITEMS), 'Extra', errors);
+    if (items.length && errors.length === 0) out.extras = items;
+  }
+  return out;
+}
 function validMealPlan(v: unknown): boolean {
   if (!isObj(v) || typeof v.id !== 'string' || typeof v.name !== 'string' || typeof v.importedAt !== 'string' || !isObj(v.meals)) return false;
   const slotKeys = SLOTS.map((x) => x.key as string);
@@ -170,6 +186,7 @@ export function parseBackup(text: string): BackupResult {
       )
       // A bad option index falls back to the first option.
       .map((l) => (l.option === undefined || (Number.isInteger(l.option) && l.option >= 0) ? l : { ...l, option: undefined }))
+      .map(cleanDayChanges)
     : [];
   if (typeof s.activeMealPlanId === 'string' && (mealPlans as MealPlan[]).some((p) => p.id === s.activeMealPlanId)) {
     settings.activeMealPlanId = s.activeMealPlanId;

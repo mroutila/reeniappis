@@ -29,7 +29,7 @@ export function slotFromKey(key: string): MealSlot | undefined {
 }
 
 /** Foods of one meal option; problems are added to `errors`, valid foods returned. */
-function parseItems(rawItems: unknown[], label: string, errors: string[]): FoodItem[] {
+export function parseItems(rawItems: unknown[], label: string, errors: string[]): FoodItem[] {
   const items: FoodItem[] = [];
   rawItems.forEach((it: unknown, i: number) => {
     const at = `${label}, food ${i + 1}`;

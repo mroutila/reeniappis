@@ -4,7 +4,7 @@ A free, simple gym log. Import your training plan as JSON, log your sets, and th
 
 Runs entirely in the browser. There's no server and no account, and all data stays on your device.
 
-**Status:** M1–M4 from the spec, workout planning P1–P5, body weight logging (W1) and meal plan steps R1–R2: import or build meal plans in the app, keep several and switch between them, and tick off today's meals in the Food tab. Next: R3 (macro totals for the day and a chart in History).
+**Status:** M1–M4 from the spec, workout planning P1–P5, body weight logging (W1) and meal plan steps R1–R3: import or build meal plans in the app, keep several and switch between them, tick off today's meals in the Food tab, change amounts or add foods for one day, and see today's macros against the plan in History → Food. Next: R4 (macros over time).
 
 ## Run it
 
@@ -97,6 +97,7 @@ src/
     weight.ts        body weight: 7-day average, summary, units
     meals.ts         meal plans: parsing, export, daily ticks
     mealPlanEdit.ts  meal plan editor actions and checks
+    mealDay.ts       a day's changes, eaten macros and totals against the plan
     migrate.ts       upgrade of older data to exercise ids
     pwa.ts           service worker, update and install prompts
     db.ts            IndexedDB via Dexie

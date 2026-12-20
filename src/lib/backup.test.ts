@@ -68,6 +68,16 @@ describe('backup', () => {
     expect(older.ok && older.backup.mealPlans).toEqual([]);
   });
 
+  it('keeps a day’s changed amounts and extra foods, and drops damaged ones', () => {
+    const day = { id: '2026-12-20:breakfast', date: '2026-12-20', slot: 'breakfast' as const, eaten: true };
+    const good = { ...day, changes: { '0': 90 }, extras: [{ name: 'Banana', amount: 1, unit: 'pcs', kcal: 100 }] };
+    const b = makeBackup({ plans: [plan], sessions, overrides: [], settings, mealPlans: [], mealLogs: [good] });
+    const r = parseBackup(JSON.stringify(b));
+    expect(r.ok && r.backup.mealLogs).toEqual([good]);
+    const bad = parseBackup(JSON.stringify({ ...b, mealLogs: [{ ...day, changes: { x: 1, '1': -5 }, extras: [{ kcal: 'lots' }] }] }));
+    expect(bad.ok && bad.backup.mealLogs).toEqual([day]);
+  });
+
   it('accepts a backup with no plan', () => {
     const r = parseBackup(JSON.stringify(makeBackup({ plans: [], sessions: [], overrides: [], settings })));
     expect(r.ok).toBe(true);

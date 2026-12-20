@@ -125,6 +125,10 @@ export interface MealLog {
   eaten: boolean;
   /** Which option (index into Meal.options) was chosen that day. Missing = the first. */
   option?: number;
+  /** Amounts changed for this day only: food index in the chosen option → amount eaten. */
+  changes?: Record<string, number>;
+  /** Foods added to this meal for this day only. */
+  extras?: FoodItem[];
 }
 
 /** One body weight reading per local day. */

@@ -398,3 +398,27 @@ details.calendar summary { min-height: 44px; display: flex; align-items: center;
   .food-edit-bottom { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .food-edit-bottom .icon-row { grid-column: 1 / -1; justify-content: flex-end; }
 }
+
+/* Today's macros: eaten against the plan */
+.macro-bars { display: grid; gap: 12px; margin: 8px 0 4px; }
+.mbar-head { display: flex; justify-content: space-between; gap: 8px; font-size: 0.92rem; margin-bottom: 4px; }
+.mbar-label { font-weight: 700; }
+.mbar-value { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.mbar-value strong { color: var(--ink); margin-left: 4px; }
+.mbar-track { position: relative; height: 10px; border-radius: 4px; background: var(--line); }
+.mbar-fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--accent); min-width: 0; }
+.mbar-plan { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--ink); border-radius: 1px; box-shadow: 0 0 0 2px var(--card); }
+.mbar-axis { position: relative; height: 1.1rem; font-size: 0.78rem; color: var(--muted); }
+.mbar-axis span { position: absolute; transform: translateX(-50%); }
+.mbar-axis span:first-child { transform: none; }
+.day-total { margin: 0 0 12px; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.food-list .changed { font-weight: 600; }
+.food-list .was { color: var(--muted); font-weight: 400; }
+.food-list .extra::marker { content: '+ '; }
+.day-edit { border-top: 1.5px solid var(--line); margin-top: 8px; padding-top: 8px; }
+.day-edit-row { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem auto; gap: 8px; align-items: center; margin: 6px 0; }
+.day-edit-row .num-in { width: 100%; min-width: 0; }
+.day-edit .unit { color: var(--muted); min-width: 2rem; }
+.extra-form { display: grid; gap: 6px; margin: 8px 0; }
+.extra-form input { min-height: 44px; padding: 0 8px; min-width: 0; width: 100%; }
+.seg button { padding: 0 4px; font-size: 0.92rem; }
