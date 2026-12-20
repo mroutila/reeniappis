@@ -12,8 +12,9 @@ import { repsHeader, setLabel, weightHeader } from '../lib/kind.ts';
 import type { ExerciseKind } from '../lib/types.ts';
 import { Progress } from './Progress.tsx';
 import { MacroBars } from '../components/MacroBars.tsx';
-import { dayTotals } from '../lib/mealDay.ts';
-import { dayKeyOf } from '../lib/weight.ts';
+import { BAND, dailyMatch, dayTotals, MACRO_LABELS, type MatchMeasure, matchMeasures, matchSummary } from '../lib/mealDay.ts';
+import { dayKeyOf, dayTime } from '../lib/weight.ts';
+import { LineChart } from '../components/LineChart.tsx';
 
 type View = 'progress' | 'weight' | 'food' | 'sessions';
 
@@ -66,8 +67,10 @@ function FoodToday({ data }: { data: Data }) {
       </section>
     );
   }
-  const totals = dayTotals(plan, data.mealLogs, dayKeyOf(new Date()));
+  const today = dayKeyOf(new Date());
+  const totals = dayTotals(plan, data.mealLogs, today);
   return (
+    <>
     <article class="card">
       <div class="card-head">
         <h3>Today</h3>
@@ -83,6 +86,74 @@ function FoodToday({ data }: { data: Data }) {
             ? `Measured against the daily targets of "${plan.name}". Only meals marked eaten count, with today's changes.`
             : `Measured against today's chosen meals in "${plan.name}". Only meals marked eaten count, with today's changes.`}
       </p>
+    </article>
+    <FoodOverTime data={data} today={today} />
+    </>
+  );
+}
+
+const DAY_MS = 86_400_000;
+const shortDay = (t: number) => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' });
+const longDay = (key: string) => new Date(dayTime(key)).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+
+/** How well each logged day matched the plan, one macro at a time, with the 90–110% band and the average. */
+function FoodOverTime({ data, today }: { data: Data; today: string }) {
+  const plan = data.mealPlan;
+  const [picked, setPicked] = useState<MatchMeasure>('kcal');
+  const [selected, setSelected] = useState<string | null>(null);
+  if (!plan) return null;
+  const measures = matchMeasures(plan, data.mealLogs, today);
+  const measure = measures.includes(picked) ? picked : measures[0];
+  const days = dailyMatch(plan, data.mealLogs, measure);
+  const summary = matchSummary(days, today);
+  const name = measure === 'meals' ? 'Meals eaten' : MACRO_LABELS[measure];
+  const sel = days.find((d) => d.date === selected) ?? days.at(-1);
+
+  return (
+    <article class="card">
+      <h3>Over time</h3>
+      {measures.length > 1 && (
+        <div class="options macro-pick" role="group" aria-label="Measure">
+          {measures.map((m) => (
+            <button type="button" key={m} class={`option-chip${m === measure ? ' on' : ''}`} aria-pressed={m === measure} onClick={() => setPicked(m)}>
+              {m === 'meals' ? 'Meals' : MACRO_LABELS[m]}
+            </button>
+          ))}
+        </div>
+      )}
+      {days.length === 0 || !summary ? (
+        <p class="muted">Mark meals eaten in the Food tab, and each day's match with the plan shows here.</p>
+      ) : (
+        <>
+          <p class="lead">
+            <span class="num">{summary.average}%</span>{' '}
+            <span class="muted">
+              average of plan · {summary.days} day{summary.days === 1 ? '' : 's'} · {summary.inBand} within {BAND.lo}–{BAND.hi}%
+            </span>
+          </p>
+          <LineChart
+            points={days.map((d) => ({ id: d.date, t: dayTime(d.date), y: d.percent, marked: false }))}
+            selectedId={sel?.date ?? null}
+            onSelect={setSelected}
+            formatY={(v) => `${v}%`}
+            formatX={shortDay}
+            breakAfter={DAY_MS * 1.5}
+            band={{ lo: BAND.lo, hi: BAND.hi, label: `${BAND.lo}–${BAND.hi}%` }}
+            refLine={{ y: summary.average, label: `Average ${summary.average}%` }}
+            label={`${name} as a percentage of plan, ${days.length} logged days, average ${summary.average}%`}
+          />
+          {sel && (
+            <p class="muted" role="status">
+              {longDay(sel.date)}
+              {sel.date === today ? ' (today, so far)' : ''}: <strong>{sel.percent}%</strong> of plan
+            </p>
+          )}
+          <p class="muted">
+            Days with nothing marked eaten are gaps, not 0%. Today isn't in the average until it's over. Days are measured against
+            "{plan.name}" as it is now.
+          </p>
+        </>
+      )}
     </article>
   );
 }

@@ -21,13 +21,19 @@ interface Props {
   connect?: boolean;
   /** A second, smoothed line drawn over the points (e.g. a 7-day average). */
   trend?: { t: number; y: number }[];
+  /** A shaded range, e.g. 90–110% of plan. */
+  band?: { lo: number; hi: number; label: string };
+  /** A dashed horizontal line, e.g. the average. */
+  refLine?: { y: number; label: string };
+  /** Break the line where two points are further apart than this (ms): missing days show as gaps. */
+  breakAfter?: number;
 }
 
 const H = 240;
 const PAD = { l: 52, r: 18, t: 16, b: 32 };
 
 /** Single-series line chart drawn as SVG at its real pixel width. Tap, hover or focus a point to select it. */
-export function LineChart({ points, selectedId, onSelect, formatY, formatX, label, connect = true, trend }: Props) {
+export function LineChart({ points, selectedId, onSelect, formatY, formatX, label, connect = true, trend, band, refLine, breakAfter }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(320);
 
@@ -44,7 +50,7 @@ export function LineChart({ points, selectedId, onSelect, formatY, formatX, labe
 
   if (points.length === 0) return null;
 
-  const ys = [...points.map((p) => p.y), ...(trend ?? []).map((p) => p.y)];
+  const ys = [...points.map((p) => p.y), ...(trend ?? []).map((p) => p.y), ...(band ? [band.lo, band.hi] : []), ...(refLine ? [refLine.y] : [])];
   const ticks = niceTicks(Math.min(...ys), Math.max(...ys), 4);
   const yLo = ticks[0];
   const yHi = ticks.at(-1) ?? yLo + 1;
@@ -54,8 +60,9 @@ export function LineChart({ points, selectedId, onSelect, formatY, formatX, labe
   const ih = H - PAD.t - PAD.b;
   const X = (t: number) => (t1 === t0 ? PAD.l + iw / 2 : PAD.l + ((t - t0) / (t1 - t0)) * iw);
   const Y = (v: number) => PAD.t + ih - ((v - yLo) / (yHi - yLo || 1)) * ih;
-  const toPath = (list: { t: number; y: number }[]) => list.map((p, i) => `${i ? 'L' : 'M'}${X(p.t).toFixed(1)} ${Y(p.y).toFixed(1)}`).join('');
-  const path = connect ? toPath(points) : '';
+  const toPath = (list: { t: number; y: number }[], gap = Infinity) =>
+    list.map((p, i) => `${i && p.t - list[i - 1].t <= gap ? 'L' : 'M'}${X(p.t).toFixed(1)} ${Y(p.y).toFixed(1)}`).join('');
+  const path = connect ? toPath(points, breakAfter) : '';
   const trendPath = trend && trend.length > 1 ? toPath(trend) : '';
   const sel = points.find((p) => p.id === selectedId);
 
@@ -87,6 +94,22 @@ export function LineChart({ points, selectedId, onSelect, formatY, formatX, labe
             </text>
           ))}
         </g>
+        {band && (
+          <g class="band">
+            <rect x={PAD.l} width={iw} y={Y(band.hi)} height={Math.max(0, Y(band.lo) - Y(band.hi))} />
+            <text x={w - PAD.r - 4} y={Y(band.hi) + 13} text-anchor="end">
+              {band.label}
+            </text>
+          </g>
+        )}
+        {refLine && (
+          <g class="ref">
+            <line x1={PAD.l} x2={w - PAD.r} y1={Y(refLine.y)} y2={Y(refLine.y)} />
+            <text x={PAD.l + 4} y={Y(refLine.y) - 5}>
+              {refLine.label}
+            </text>
+          </g>
+        )}
         {sel && <line class="crosshair" x1={X(sel.t)} x2={X(sel.t)} y1={PAD.t} y2={PAD.t + ih} />}
         {path && <path class="series" d={path} />}
         {trendPath && <path class="series trend" d={trendPath} />}

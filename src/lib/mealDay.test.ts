@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayItems, dayTotals, eatenMacro, hasChanges, resetDay, scaleItem, withAmount, withExtras } from './mealDay.ts';
+import { dailyMatch, dayItems, dayTotals, loggedDays, matchMeasures, matchSummary, eatenMacro, hasChanges, resetDay, scaleItem, withAmount, withExtras } from './mealDay.ts';
 import type { MealLog, MealOption, MealPlan } from './types.ts';
 
 const porridge: MealOption = {
@@ -71,5 +71,22 @@ describe('meal day', () => {
     l = withExtras(l, [{ name: 'Banana' }]);
     expect(l.extras).toHaveLength(1);
     expect('extras' in withExtras(l, [])).toBe(false);
+  });
+
+  it('matches each logged day against the plan, skipping days with nothing eaten', () => {
+    const at = (date: string, slot: 'breakfast' | 'lunch', eaten = true): MealLog => ({ id: `${date}:${slot}`, date, slot, eaten });
+    const logs = [at('2026-12-17', 'breakfast'), at('2026-12-17', 'lunch'), at('2026-12-18', 'breakfast', false), at('2026-12-19', 'lunch'), at('2026-12-20', 'breakfast')];
+    expect(loggedDays(logs)).toEqual(['2026-12-17', '2026-12-19', '2026-12-20']);
+    const kcal = dailyMatch(plan, logs, 'kcal');
+    expect(kcal).toEqual([
+      { date: '2026-12-17', percent: 100 }, { date: '2026-12-19', percent: 65 }, { date: '2026-12-20', percent: 35 },
+    ]);
+    expect(dailyMatch(plan, logs, 'meals').map((d) => d.percent)).toEqual([100, 50, 50]);
+    expect(dailyMatch(plan, logs, 'fat')).toEqual([]);
+    expect(matchMeasures(plan, logs, '2026-12-20')).toEqual(['kcal', 'protein']);
+    // Today is still going, so the average is over earlier days.
+    expect(matchSummary(kcal, '2026-12-20')).toEqual({ average: 83, days: 2, inBand: 1 });
+    expect(matchSummary([{ date: '2026-12-20', percent: 35 }], '2026-12-20')).toEqual({ average: 35, days: 1, inBand: 0 });
+    expect(matchSummary([], '2026-12-20')).toBe(null);
   });
 });

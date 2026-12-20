@@ -120,3 +120,58 @@ export function resetDay(log: MealLog): MealLog {
 
 export const MACRO_LABELS: Record<Macro, string> = { kcal: 'Energy', protein: 'Protein', carbs: 'Carbs', fat: 'Fat' };
 export const macroUnit = (m: Macro) => (m === 'kcal' ? 'kcal' : 'g');
+
+export type MatchMeasure = Macro | 'meals';
+
+export interface DayMatch {
+  date: string;
+  /** Eaten ÷ planned × 100 for the chosen measure. */
+  percent: number;
+}
+
+/** Days with at least one meal marked eaten, oldest first. Days with nothing logged are not listed. */
+export function loggedDays(logs: MealLog[]): string[] {
+  return [...new Set(logs.filter((l) => l.eaten).map((l) => l.date))].sort();
+}
+
+/**
+ * How well each logged day matched the plan, for one macro (or meals eaten). Measured against the
+ * given (current) meal plan, as earlier plans aren't kept per day.
+ */
+export function dailyMatch(plan: MealPlan, logs: MealLog[], measure: MatchMeasure): DayMatch[] {
+  const out: DayMatch[] = [];
+  for (const date of loggedDays(logs)) {
+    const t = dayTotals(plan, logs, date);
+    if (measure === 'meals') {
+      if (t.mealsPlanned > 0) out.push({ date, percent: Math.round((t.mealsEaten / t.mealsPlanned) * 100) });
+      continue;
+    }
+    const m = t.macros.find((x) => x.macro === measure);
+    if (m) out.push({ date, percent: m.percent });
+  }
+  return out;
+}
+
+/** The measures a plan can be matched on: its macros, or meals when it has none. */
+export function matchMeasures(plan: MealPlan, logs: MealLog[], today: string): MatchMeasure[] {
+  const macros = dayTotals(plan, logs, today).macros.map((m) => m.macro);
+  return macros.length ? macros : ['meals'];
+}
+
+export interface MatchSummary {
+  /** Average over finished days (today is still going), or over today when it's the only day. */
+  average: number;
+  days: number;
+  /** Finished days within 90–110%. */
+  inBand: number;
+}
+
+export const BAND = { lo: 90, hi: 110 };
+
+export function matchSummary(days: DayMatch[], today: string): MatchSummary | null {
+  const done = days.filter((d) => d.date < today);
+  const counted = done.length ? done : days;
+  if (counted.length === 0) return null;
+  const average = Math.round(counted.reduce((a, d) => a + d.percent, 0) / counted.length);
+  return { average, days: counted.length, inBand: counted.filter((d) => d.percent >= BAND.lo && d.percent <= BAND.hi).length };
+}
