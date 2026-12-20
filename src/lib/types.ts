@@ -72,6 +72,61 @@ export interface Session {
   entries: Entry[];
 }
 
+/** The five fixed meals of a day, in order. */
+export type MealSlot = 'breakfast' | 'snack' | 'lunch' | 'dinner' | 'evening';
+
+/** One food in a meal. Macros are optional and refer to the amount given. */
+export interface FoodItem {
+  name: string;
+  amount?: number;
+  /** Free text, e.g. "g", "ml", "pcs". */
+  unit?: string;
+  kcal?: number;
+  protein?: number;
+  carbs?: number;
+  fat?: number;
+}
+
+/** One way to have a meal, e.g. "Porridge" or "Omelette". */
+export interface MealOption {
+  /** Shown on the option's button; unnamed options show as "Option 1", "Option 2"… */
+  name?: string;
+  /** Preparation steps, swaps and tips for this option. */
+  notes?: string;
+  items: FoodItem[];
+  /** Totals for the whole option, for plans that give macros per meal rather than per food. Used when the foods have none. */
+  kcal?: number;
+  protein?: number;
+  carbs?: number;
+  fat?: number;
+}
+
+export interface Meal {
+  notes?: string;
+  /** At least one. With several, you pick each day which one you had. */
+  options: MealOption[];
+}
+
+/** The same meals every day. A slot without an entry is skipped. */
+export interface MealPlan {
+  id: string;
+  name: string;
+  importedAt: string;
+  meals: Partial<Record<MealSlot, Meal>>;
+  /** The plan's own daily targets, if it states them (e.g. from a coach). */
+  targets?: { kcal?: number; protein?: number; carbs?: number; fat?: number };
+}
+
+/** Whether a meal was eaten on a given local day. Id = "YYYY-MM-DD:slot". */
+export interface MealLog {
+  id: string;
+  date: string;
+  slot: MealSlot;
+  eaten: boolean;
+  /** Which option (index into Meal.options) was chosen that day. Missing = the first. */
+  option?: number;
+}
+
 /** One body weight reading per local day. */
 export interface WeightEntry {
   /** Local calendar day, "YYYY-MM-DD". */
@@ -101,4 +156,6 @@ export interface Settings {
   backupSnoozedUntil?: string;
   /** The plan Train uses. Missing = the newest plan. */
   activePlanId?: string;
+  /** The meal plan the Food tab follows. Missing = the newest meal plan. */
+  activeMealPlanId?: string;
 }

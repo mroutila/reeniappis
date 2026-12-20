@@ -4,7 +4,7 @@ A free, simple gym log. Import your training plan as JSON, log your sets, and th
 
 Runs entirely in the browser. There's no server and no account, and all data stays on your device.
 
-**Status:** M1–M4 from the spec and the workout-planning phase P1–P5: in-app plan editor, exercise types and notes, weekday/rotation schedules, multiple plans, and calendar (.ics) export. Plus a backup reminder. Body weight logging (W1) with a 7-day average chart in History. Next: the meal plan (R1–R4).
+**Status:** M1–M4 from the spec, workout planning P1–P5, body weight logging (W1) and meal plan step R1: import a meal plan and tick off today's meals in the Food tab. Next: R2 (meal plan editor and several meal plans).
 
 ## Run it
 
@@ -28,6 +28,10 @@ To try it on your phone on the same Wi-Fi, run `npm run dev -- --host` and open 
 - Tap the suggested weight to **override it for this session**. The override is cleared once the workout is saved.
 - Sets you don't tick as done are ignored.
 - `increment: 0` (bodyweight moves) never changes automatically; the app shows a hint when you reach the top of the range.
+
+## Meal plan format
+
+See `sample-meal-plan.json`. Meals are `breakfast`, `snack`, `lunch`, `dinner`, `evening` (Finnish keys `aamupala`, `välipala`, `lounas`, `illallinen`, `iltapala` also work). Each food has `food` and optional `amount`, `unit`, `kcal`, `protein`, `carbs`, `fat`.
 
 ## Plan format
 
@@ -73,7 +77,7 @@ Icons live in `public/`; regenerate them with `python3 build/make-icons.py publi
 
 ## Backups
 
-Settings → Backup exports everything (all plans, workouts, body weight, settings) as one JSON file, and imports it again after showing what it contains. Use it to move to a new phone, or between the browser and the installed app on iPhone, which may keep separate storage.
+Settings → Backup exports everything (plans, workouts, body weight, meal plans and ticks, settings) as one JSON file, and imports it again after showing what it contains. Use it to move to a new phone, or between the browser and the installed app on iPhone, which may keep separate storage.
 
 ## Project layout
 
@@ -91,6 +95,7 @@ src/
     plans.ts         active plan, duplicate, delete
     calendar.ts      schedule → .ics calendar file
     weight.ts        body weight: 7-day average, summary, units
+    meals.ts         meal plans: parsing, export, daily ticks
     migrate.ts       upgrade of older data to exercise ids
     pwa.ts           service worker, update and install prompts
     db.ts            IndexedDB via Dexie

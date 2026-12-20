@@ -1,9 +1,10 @@
 import Dexie, { type Table, type Transaction } from 'dexie';
 import type { Backup } from './backup.ts';
 import { migrateData } from './migrate.ts';
+import { normalizeMealPlan } from './meals.ts';
 import { activeAfterDelete, activePlan } from './plans.ts';
 import { finishedDate } from './session.ts';
-import type { Override, Plan, Session, Settings, WeightEntry } from './types.ts';
+import type { MealLog, MealPlan, Override, Plan, Session, Settings, WeightEntry } from './types.ts';
 
 // Typed with an intersection rather than class fields, so bundlers can't
 // overwrite Dexie's table properties with undefined class-field initialisers.
@@ -13,6 +14,8 @@ export type DB = Dexie & {
   overrides: Table<Override, string>;
   settings: Table<Settings, string>;
   weights: Table<WeightEntry, string>;
+  mealPlans: Table<MealPlan, string>;
+  mealLogs: Table<MealLog, string>;
 };
 
 export const db = new Dexie('reeniappi') as DB;
@@ -40,6 +43,15 @@ db.version(2).stores(SCHEMA).upgrade(upgrade);
 db.version(3).stores(SCHEMA).upgrade(upgrade);
 // Version 4: body weight log, one reading per local day.
 db.version(4).stores({ ...SCHEMA, weights: 'date' });
+// Version 5: meal plans and which meals were eaten each day.
+db.version(5).stores({ ...SCHEMA, weights: 'date', mealPlans: 'id, importedAt', mealLogs: 'id, date' });
+// Version 6: meals can have alternatives; older meal plans get their foods as a single option.
+db.version(6)
+  .stores({ ...SCHEMA, weights: 'date', mealPlans: 'id, importedAt', mealLogs: 'id, date' })
+  .upgrade(async (tx) => {
+    const plans = (await tx.table('mealPlans').toArray()) as MealPlan[];
+    await tx.table('mealPlans').bulkPut(plans.map(normalizeMealPlan));
+  });
 
 export const DEFAULT_SETTINGS: Settings = { id: 'settings', unit: 'kg', progressionMode: 'any', theme: 'system' };
 
@@ -50,21 +62,29 @@ export interface Data {
   plans: Plan[];
   /** Body weight readings, any order. */
   weights: WeightEntry[];
+  /** The active meal plan (what the Food tab follows). */
+  mealPlan: MealPlan | null;
+  mealPlans: MealPlan[];
+  mealLogs: MealLog[];
   sessions: Session[];
   overrides: Override[];
   settings: Settings;
 }
 
 export async function loadAll(): Promise<Data> {
-  const [plans, sessions, overrides, settings, weights] = await Promise.all([
+  const [plans, sessions, overrides, settings, weights, mealPlans, mealLogs] = await Promise.all([
     db.plans.toArray(),
     db.sessions.toArray(),
     db.overrides.toArray(),
     db.settings.get('settings'),
     db.weights.toArray(),
+    db.mealPlans.toArray(),
+    db.mealLogs.toArray(),
   ]);
   const s = settings ?? DEFAULT_SETTINGS;
-  return { plan: activePlan(plans, s.activePlanId), plans, sessions, overrides, settings: s, weights };
+  const newestMeal = [...mealPlans].sort((a, b) => (a.importedAt < b.importedAt ? 1 : -1))[0] ?? null;
+  const mealPlan = mealPlans.find((m) => m.id === s.activeMealPlanId) ?? newestMeal;
+  return { plan: activePlan(plans, s.activePlanId), plans, sessions, overrides, settings: s, weights, mealPlan, mealPlans, mealLogs };
 }
 
 /** Add or update a plan. With `activate`, it becomes the plan Train uses. History is shared by all plans. */
@@ -112,6 +132,19 @@ export const saveSettings = (s: Settings) => db.settings.put(s);
 export const saveWeight = (w: WeightEntry) => db.weights.put(w);
 export const deleteWeight = (date: string) => db.weights.delete(date);
 
+/** Add or update a meal plan; with `activate`, the Food tab follows it. */
+export async function saveMealPlan(plan: MealPlan, activate = true): Promise<void> {
+  await db.transaction('rw', db.mealPlans, db.settings, async () => {
+    await db.mealPlans.put(plan);
+    if (activate) {
+      const s = (await db.settings.get('settings')) ?? DEFAULT_SETTINGS;
+      await db.settings.put({ ...s, activeMealPlanId: plan.id });
+    }
+  });
+}
+
+export const saveMealLog = (log: MealLog) => db.mealLogs.put(log);
+
 /** Mark a draft done (dated now) and clear the overrides it used: they apply to one session only. */
 export async function finishSession(s: Session): Promise<Session> {
   const done: Session = { ...s, status: 'done', date: finishedDate(s.date) };
@@ -124,10 +157,12 @@ export async function finishSession(s: Session): Promise<Session> {
 
 /** Replace everything on this device with a backup's contents. */
 export async function restoreBackup(b: Backup): Promise<void> {
-  await db.transaction('rw', [db.plans, db.sessions, db.overrides, db.settings, db.weights], async () => {
-    await Promise.all([db.plans.clear(), db.sessions.clear(), db.overrides.clear(), db.settings.clear(), db.weights.clear()]);
+  await db.transaction('rw', [db.plans, db.sessions, db.overrides, db.settings, db.weights, db.mealPlans, db.mealLogs], async () => {
+    await Promise.all([db.plans.clear(), db.sessions.clear(), db.overrides.clear(), db.settings.clear(), db.weights.clear(), db.mealPlans.clear(), db.mealLogs.clear()]);
     await db.plans.bulkPut(b.plans);
     await db.weights.bulkPut(b.weights);
+    await db.mealPlans.bulkPut(b.mealPlans);
+    await db.mealLogs.bulkPut(b.mealLogs);
     await db.sessions.bulkPut(b.sessions);
     await db.overrides.bulkPut(b.overrides);
     await db.settings.put(b.settings);
@@ -135,8 +170,8 @@ export async function restoreBackup(b: Backup): Promise<void> {
 }
 
 export async function resetAll(): Promise<void> {
-  await db.transaction('rw', [db.plans, db.sessions, db.overrides, db.settings, db.weights], async () => {
-    await Promise.all([db.plans.clear(), db.sessions.clear(), db.overrides.clear(), db.settings.clear(), db.weights.clear()]);
+  await db.transaction('rw', [db.plans, db.sessions, db.overrides, db.settings, db.weights, db.mealPlans, db.mealLogs], async () => {
+    await Promise.all([db.plans.clear(), db.sessions.clear(), db.overrides.clear(), db.settings.clear(), db.weights.clear(), db.mealPlans.clear(), db.mealLogs.clear()]);
   });
 }
 

@@ -1,31 +1,47 @@
 import { migrateData } from './migrate.ts';
-import type { Override, Plan, Session, Settings, WeightEntry } from './types.ts';
+import { normalizeMealPlan, SLOTS } from './meals.ts';
+import type { MealLog, MealPlan, Override, Plan, Session, Settings, WeightEntry } from './types.ts';
 
 /** Everything the app stores, in one file. Version bumps when the shape changes. */
 export interface Backup {
   app: 'reeniappi';
-  /** 1 = before exercise ids, 2 = one plan, 3 = all plans (all upgraded on import), 4 = with body weight. */
-  version: 4;
+  /** 1 = before exercise ids, 2 = one plan, 3 = all plans, 4 = body weight (all upgraded on import), 5 = meal plans. */
+  version: 5;
   exportedAt: string;
   plans: Plan[];
   weights: WeightEntry[];
+  mealPlans: MealPlan[];
+  mealLogs: MealLog[];
   sessions: Session[];
   overrides: Override[];
   settings: Settings;
 }
 
+/** What a backup is made from: everything the app stores. */
+export interface BackupInput {
+  plans: Plan[];
+  sessions: Session[];
+  overrides: Override[];
+  settings: Settings;
+  weights?: WeightEntry[];
+  mealPlans?: MealPlan[];
+  mealLogs?: MealLog[];
+}
+
 export type BackupResult = { ok: true; backup: Backup } | { ok: false; error: string };
 
 export function makeBackup(
-  data: { plans: Plan[]; sessions: Session[]; overrides: Override[]; settings: Settings; weights?: WeightEntry[] },
+  data: BackupInput,
   now: Date = new Date(),
 ): Backup {
   return {
     app: 'reeniappi',
-    version: 4,
+    version: 5,
     exportedAt: now.toISOString(),
     plans: data.plans,
     weights: data.weights ?? [],
+    mealPlans: data.mealPlans ?? [],
+    mealLogs: data.mealLogs ?? [],
     sessions: data.sessions,
     overrides: data.overrides,
     settings: data.settings,
@@ -78,6 +94,19 @@ function validPlan(v: unknown): boolean {
   );
 }
 
+function validMealPlan(v: unknown): boolean {
+  if (!isObj(v) || typeof v.id !== 'string' || typeof v.name !== 'string' || typeof v.importedAt !== 'string' || !isObj(v.meals)) return false;
+  const slotKeys = SLOTS.map((x) => x.key as string);
+  const validItems = (items: unknown) => Array.isArray(items) && items.every((it) => isObj(it) && typeof it.name === 'string');
+  // Current meals have options; meal plans from before alternatives have items on the meal.
+  return Object.entries(v.meals).every(
+    ([k, m]) =>
+      slotKeys.includes(k) &&
+      isObj(m) &&
+      (Array.isArray(m.options) ? m.options.length > 0 && m.options.every((o) => isObj(o) && validItems(o.items)) : validItems(m.items)),
+  );
+}
+
 function validSchedule(v: unknown): boolean {
   if (!isObj(v)) return false;
   if (v.type === 'rotation') return Array.isArray(v.order) && v.order.every((x) => typeof x === 'string');
@@ -96,11 +125,11 @@ export function parseBackup(text: string): BackupResult {
   if (!isObj(v) || v.app !== 'reeniappi') {
     return { ok: false, error: "This isn't a Reeniäppi backup. To load a training plan, use the Plan tab." };
   }
-  if (v.version !== 1 && v.version !== 2 && v.version !== 3 && v.version !== 4) {
+  if (v.version !== 1 && v.version !== 2 && v.version !== 3 && v.version !== 4 && v.version !== 5) {
     return { ok: false, error: `This backup is from a newer version of the app (format ${String(v.version)}).` };
   }
   // Formats 1–2 hold one plan; format 3 holds all of them.
-  const rawPlans: unknown[] = v.version === 3 || v.version === 4 ? (Array.isArray(v.plans) ? v.plans : [null]) : v.plan == null ? [] : [v.plan];
+  const rawPlans: unknown[] = isNum(v.version) && v.version >= 3 ? (Array.isArray(v.plans) ? v.plans : [null]) : v.plan == null ? [] : [v.plan];
   if (!rawPlans.every(validPlan)) return { ok: false, error: 'A plan in this backup is damaged.' };
   if (!Array.isArray(v.sessions) || !v.sessions.every(validSession)) return { ok: false, error: 'The workouts in this backup are damaged.' };
   const overrides = Array.isArray(v.overrides)
@@ -130,14 +159,31 @@ export function parseBackup(text: string): BackupResult {
           isObj(w) && typeof w.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(w.date) && isNum(w.weight) && w.weight > 0 && (w.unit === 'kg' || w.unit === 'lb'),
       )
     : [];
+  // Meal plans arrived in format 5. A damaged meal plan rejects the backup; damaged ticks are skipped.
+  const mealPlans = Array.isArray(v.mealPlans) ? v.mealPlans : [];
+  if (!mealPlans.every(validMealPlan)) return { ok: false, error: 'A meal plan in this backup is damaged.' };
+  const slotKeys = SLOTS.map((x) => x.key as string);
+  const mealLogs: MealLog[] = Array.isArray(v.mealLogs)
+    ? v.mealLogs.filter(
+        (l): l is MealLog =>
+          isObj(l) && typeof l.id === 'string' && typeof l.date === 'string' && typeof l.slot === 'string' && slotKeys.includes(l.slot) && typeof l.eaten === 'boolean',
+      )
+      // A bad option index falls back to the first option.
+      .map((l) => (l.option === undefined || (Number.isInteger(l.option) && l.option >= 0) ? l : { ...l, option: undefined }))
+    : [];
+  if (typeof s.activeMealPlanId === 'string' && (mealPlans as MealPlan[]).some((p) => p.id === s.activeMealPlanId)) {
+    settings.activeMealPlanId = s.activeMealPlanId;
+  }
   return {
     ok: true,
     backup: {
       app: 'reeniappi',
-      version: 4,
+      version: 5,
       exportedAt: typeof v.exportedAt === 'string' ? v.exportedAt : '',
       plans: m.plans,
       weights,
+      mealPlans: (mealPlans as MealPlan[]).map(normalizeMealPlan),
+      mealLogs,
       sessions: m.sessions,
       overrides: m.overrides,
       settings,
@@ -188,7 +234,7 @@ export function backupDue(settings: Settings, sessions: Session[], now: Date = n
 
 /** The backup file's contents, stamped with the time it's made. */
 export function backupJson(
-  data: { plans: Plan[]; sessions: Session[]; overrides: Override[]; settings: Settings; weights?: WeightEntry[] },
+  data: BackupInput,
   now: Date = new Date(),
 ): string {
   const at = now.toISOString();

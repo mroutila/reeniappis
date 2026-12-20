@@ -205,7 +205,7 @@ summary { cursor: pointer; font-weight: 600; min-height: 32px; }
 /* Bottom tabs */
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
   background: var(--nav);
   border-top: 1px solid color-mix(in srgb, var(--lavender) 20%, transparent);
   padding: 6px max(8px, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom));
@@ -213,6 +213,7 @@ summary { cursor: pointer; font-weight: 600; min-height: 32px; }
 .tabs button {
   min-height: 48px; border: 0; border-radius: 10px; background: transparent;
   color: var(--lavender); font: inherit; font-weight: 600; cursor: pointer;
+  font-size: 0.9rem; padding: 0 2px; overflow: hidden; text-overflow: ellipsis;
 }
 .tabs button.active { background: var(--hi); color: var(--on-hi); }
 
@@ -331,6 +332,23 @@ details.calendar summary { min-height: 44px; display: flex; align-items: center;
 .detail p { margin: 2px 0; }
 .scroll { overflow-x: auto; }
 .empty.small { padding-top: 8vh; }
+
+/* Food */
+.food-progress { margin: 0 0 12px; font-size: 1.05rem; }
+.food-list { margin: 4px 0; padding-left: 1.1rem; }
+.food-list li { margin: 2px 0; }
+.macro-line { margin: 4px 0 0; font-variant-numeric: tabular-nums; }
+.tick.wide-tick { width: auto; padding: 0 14px; font-size: 0.95rem; white-space: nowrap; }
+.import-inline { margin-top: 8px; }
+
+/* Meal alternatives */
+.options { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
+.option-chip { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line); background: transparent; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.option-chip.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.option-chip:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+.option-notes { margin-top: 6px; }
+.option-notes p { margin: 4px 0 0; white-space: pre-line; font-size: 0.92rem; }
 
 /* Body weight */
 .weight-row { display: flex; align-items: flex-end; gap: 8px; }

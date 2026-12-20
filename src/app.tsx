@@ -2,18 +2,20 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { BackupReminder } from './components/BackupReminder.tsx';
 import { backupDue, backupFileName, backupJson, downloadText, SNOOZE_DAYS } from './lib/backup.ts';
 import type { Data } from './lib/db.ts';
-import { loadAll, requestPersist, saveOverride, saveSession, saveSettings } from './lib/db.ts';
+import { loadAll, requestPersist, saveMealLog, saveOverride, saveSession, saveSettings } from './lib/db.ts';
 import { registerServiceWorker } from './lib/pwa.ts';
 import { applyTheme, effectiveTheme, onSystemThemeChange } from './lib/theme.ts';
-import type { Override, Session, Settings, Theme } from './lib/types.ts';
+import type { MealLog, Override, Session, Settings, Theme } from './lib/types.ts';
+import { Food } from './screens/Food.tsx';
 import { History } from './screens/History.tsx';
 import { PlanScreen } from './screens/PlanScreen.tsx';
 import { SettingsScreen } from './screens/SettingsScreen.tsx';
 import { Train } from './screens/Train.tsx';
 
-type Tab = 'train' | 'history' | 'plan' | 'settings';
+type Tab = 'train' | 'food' | 'history' | 'plan' | 'settings';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'train', label: 'Train' },
+  { id: 'food', label: 'Food' },
   { id: 'history', label: 'History' },
   { id: 'plan', label: 'Plan' },
   { id: 'settings', label: 'Settings' },
@@ -108,6 +110,10 @@ export function App() {
     setData((d) => d && { ...d, overrides: [...d.overrides.filter((x) => x.exercise !== o.exercise), o] });
     saveOverride(o).catch(reportSaveError);
   };
+  const onMealLog = (log: MealLog) => {
+    setData((d) => d && { ...d, mealLogs: [...d.mealLogs.filter((x) => x.id !== log.id), log] });
+    saveMealLog(log).catch(reportSaveError);
+  };
 
   return (
     <div class="app">
@@ -166,6 +172,7 @@ export function App() {
             }}
           />
         )}
+        {tab === 'food' && <Food data={data} reload={reload} onMealLog={onMealLog} />}
         {tab === 'history' && <History data={data} reload={reload} />}
         {tab === 'plan' && <PlanScreen data={data} reload={reload} startNew={planIntent === 'new'} onStarted={() => setPlanIntent(null)} />}
         {tab === 'settings' && <SettingsScreen data={data} reload={reload} />}

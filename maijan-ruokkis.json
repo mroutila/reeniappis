@@ -1,0 +1,572 @@
+{
+  "name": "Maijan ruokkis",
+  "targets": {
+    "kcal": 2800,
+    "protein": 139,
+    "carbs": 393,
+    "fat": 70
+  },
+  "meals": {
+    "breakfast": {
+      "options": [
+        {
+          "name": "Puuro banaanilla",
+          "kcal": 614,
+          "protein": 25,
+          "carbs": 86,
+          "fat": 18,
+          "notes": "Annostele kaurahiutaleet ja ripaus suolaa (halutessasi piparkakkumaustetta tai kardemummaa). Lämmitä mikrossa välillä sekoittaen, kunnes koostumus on sopivan paksu, tai keitä kattilassa sekoittaen. Lisää höysteet. Mausta esim. kanelilla tai sokeroimattomalla mehukeitolla. Pähkinävoin tilalle käy myös yli 80 % tumma suklaa.",
+          "items": [
+            {
+              "food": "Kaurahiutaleet",
+              "amount": 60,
+              "unit": "g"
+            },
+            {
+              "food": "Raejuusto, rasvaton, laktoositon",
+              "amount": 50,
+              "unit": "g"
+            },
+            {
+              "food": "Banaani (1 kpl)",
+              "amount": 105,
+              "unit": "g"
+            },
+            {
+              "food": "Marjasekoitus, pakaste",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "Pähkinävoi (vapaavalintainen)",
+              "amount": 25,
+              "unit": "g"
+            },
+            {
+              "food": "Hunaja (~1,5 tl)",
+              "amount": 10,
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "name": "Kauraleipä päällysteillä + jogurtti",
+          "kcal": 612,
+          "protein": 33,
+          "carbs": 85,
+          "fat": 15,
+          "notes": "Paahda leivät ja lisää päällysteet. Kadetin tilalle käy myös 5 % sulatejuusto tai Polar 5 %. Rehuja vapaasti.",
+          "items": [
+            {
+              "food": "Kauraleipä",
+              "amount": 80,
+              "unit": "g"
+            },
+            {
+              "food": "Ohuen ohut kalkkunafilee (HK)",
+              "amount": 20,
+              "unit": "g"
+            },
+            {
+              "food": "Kepeä Kadett 5 % (Arla)",
+              "amount": 20,
+              "unit": "g"
+            },
+            {
+              "food": "Becel juokseva pullomargariini",
+              "amount": 10,
+              "unit": "g"
+            },
+            {
+              "food": "Kasvis",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "A+ kreikkalainen luonnonjogurtti, rasvaton, laktoositon (Valio) (~150 ml)",
+              "amount": 150,
+              "unit": "g"
+            },
+            {
+              "food": "Hedelmämysli (Kotimaista)",
+              "amount": 25,
+              "unit": "g"
+            },
+            {
+              "food": "Marjasekoitus, pakaste",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "Hunaja (~3 tl)",
+              "amount": 20,
+              "unit": "g"
+            }
+          ]
+        }
+      ]
+    },
+    "snack": {
+      "notes": "Ennen treeniä / välipala.",
+      "options": [
+        {
+          "name": "Riisihiutalepuuro höysteillä",
+          "kcal": 411,
+          "protein": 15,
+          "carbs": 82,
+          "fat": 2,
+          "notes": "Annostele kulhoon riisihiutaleet, vesi ja ripaus suolaa. Mikrota n. 2–3 min, sekoita, lisää tarvittaessa vettä ja mikrota hetki. Lisää jäiset marjat ja sekoita. Anna jäähtyä hetki ja sekoita joukkoon proteiinijauhe.",
+          "items": [
+            {
+              "food": "Riisihiutale",
+              "amount": 80,
+              "unit": "g"
+            },
+            {
+              "food": "Marjasekoitus, pakaste",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "Heraisolaatti (Ptvlabs)",
+              "amount": 10,
+              "unit": "g"
+            },
+            {
+              "food": "Hunaja (~1,5 tl)",
+              "amount": 10,
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "name": "Marjasmoothie",
+          "kcal": 419,
+          "protein": 23,
+          "carbs": 71,
+          "fat": 4,
+          "notes": "Pilko ainekset blenderiin tai kulhoon ja sekoita sauvasekoittimella.",
+          "items": [
+            {
+              "food": "Sipoolainen rahkajogurtti 0,7 %, laktoositon (Arla Lempi)",
+              "amount": 200,
+              "unit": "g"
+            },
+            {
+              "food": "Marjasekoitus, pakaste",
+              "amount": 150,
+              "unit": "g"
+            },
+            {
+              "food": "Banaani (1 kpl)",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "Kaurahiutaleet (~3 rkl)",
+              "amount": 20,
+              "unit": "g"
+            },
+            {
+              "food": "Hunaja (~2 tl)",
+              "amount": 15,
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "name": "Jogurtti ja mysli",
+          "kcal": 428,
+          "protein": 17,
+          "carbs": 72,
+          "fat": 7,
+          "notes": "Sekoita jugurtti ja proteiinijauhe lusikalla kulhossa. Lisää loput ainekset. Banaanin tilalla voi käyttää myös marjoja.",
+          "items": [
+            {
+              "food": "A+ kreikkalainen luonnonjogurtti, rasvaton, laktoositon (Valio) (~200 ml)",
+              "amount": 200,
+              "unit": "g"
+            },
+            {
+              "food": "Kilomysli (Pirkka)",
+              "amount": 40,
+              "unit": "g"
+            },
+            {
+              "food": "Banaani (1 kpl)",
+              "amount": 105,
+              "unit": "g"
+            },
+            {
+              "food": "Suklaa, tumma 85–86 %",
+              "amount": 10,
+              "unit": "g"
+            },
+            {
+              "food": "Hunaja (~2 tl)",
+              "amount": 15,
+              "unit": "g"
+            }
+          ]
+        }
+      ]
+    },
+    "lunch": {
+      "options": [
+        {
+          "name": "Kanariisi ja vaihtoehdot",
+          "kcal": 567,
+          "protein": 32,
+          "carbs": 78,
+          "fat": 13,
+          "notes": "Kypsennä riisi. Paista kana pannulla, uunissa tai airfryerissä (tilkka rasvaa käy). Mausta oman maun mukaan, esim. fajitamauste kanalle ja curry riisiin. Lisää öljy valmiin ruoan päälle. Vihanneksia vapaasti.\nVaihtoehdot (suhteessa runkomäärään, 1x = sama määrä, 4x = nelinkertainen): kanan tilalle 1x 7 % jauheliha tai 1x lohi (jätä öljy pois) tai 1,5x vaalea kala, esim. seiti. Riisin tilalle 1x pasta, 4x peruna tai 4x bataatti. Oliiviöljyn tilalle 1x macadamia- tai avokadoöljy.",
+          "items": [
+            {
+              "food": "Kanan fileesuikale, maustamaton (Kotimaista)",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "Jasmiiniriisi, kypsentämätön",
+              "amount": 80,
+              "unit": "g"
+            },
+            {
+              "food": "Kasvis",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "Ananas",
+              "amount": 70,
+              "unit": "g"
+            },
+            {
+              "food": "Oliiviöljy (~2 tl)",
+              "amount": 10,
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "name": "Tortillat",
+          "kcal": 569,
+          "protein": 32,
+          "carbs": 62,
+          "fat": 21,
+          "notes": "Ainekset lättyyn. Avokadon tilalle käy myös guacamole (esim. Pirkka Parhaat). Salaattia ja salsaa vapaasti. Kermaviilin tilalle käy muu rasvaton rahka tai jogurtti. Jauhelihan tilalle sama määrä kananjauhelihaa, kanafileetä, tonnikalaa tms.",
+          "items": [
+            {
+              "food": "Naudan jauheliha 7 %",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "Tortilla Original Small (Santa Maria) (3 kpl)",
+              "amount": 80,
+              "unit": "g"
+            },
+            {
+              "food": "Sekasalaatti",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "Avokado (½ kpl)",
+              "amount": 50,
+              "unit": "g"
+            },
+            {
+              "food": "Tomaattisalsa",
+              "amount": 30,
+              "unit": "g"
+            },
+            {
+              "food": "Kermaviili 10 %, laktoositon",
+              "amount": 20,
+              "unit": "g"
+            },
+            {
+              "food": "Ananas",
+              "amount": 70,
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "name": "Jauhelihamakaroni",
+          "kcal": 574,
+          "protein": 34,
+          "carbs": 86,
+          "fat": 9,
+          "notes": "Keitä pasta (spagetti tai makaroni). Paista jauheliha ja mausta esim. tacomausteella. Lisää loraus paseerattua tomaattia (enintään 40 kcal/100 g) tai sokeroimatonta ketsuppia. Kasviksia vapaasti.",
+          "items": [
+            {
+              "food": "Naudan jauheliha 7 %",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "Pasta, kypsentämätön",
+              "amount": 90,
+              "unit": "g"
+            },
+            {
+              "food": "Paseerattu tomaatti",
+              "amount": 50,
+              "unit": "g"
+            },
+            {
+              "food": "Kasvis",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "Ananas",
+              "amount": 70,
+              "unit": "g"
+            }
+          ]
+        }
+      ]
+    },
+    "dinner": {
+      "options": [
+        {
+          "name": "Kanariisi ja vaihtoehdot",
+          "kcal": 683,
+          "protein": 34,
+          "carbs": 93,
+          "fat": 18,
+          "notes": "Kypsennä riisi. Paista kana pannulla, uunissa tai airfryerissä (tilkka rasvaa käy). Mausta oman maun mukaan, esim. fajitamauste kanalle ja curry riisiin. Lisää öljy valmiin ruoan päälle. Vihanneksia vapaasti.\nVaihtoehdot (suhteessa runkomäärään, 1x = sama määrä, 4x = nelinkertainen): kanan tilalle 1x 7 % jauheliha tai 1x lohi (jätä öljy pois) tai 1,5x vaalea kala, esim. seiti. Riisin tilalle 1x pasta, 4x peruna tai 4x bataatti. Oliiviöljyn tilalle 1x macadamia- tai avokadoöljy.",
+          "items": [
+            {
+              "food": "Kanan fileesuikale, maustamaton (Kotimaista)",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "Jasmiiniriisi, kypsentämätön",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "Kasvis",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "Ananas",
+              "amount": 70,
+              "unit": "g"
+            },
+            {
+              "food": "Oliiviöljy (~1 rkl)",
+              "amount": 15,
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "name": "Pyttipannu",
+          "kcal": 658,
+          "protein": 25,
+          "carbs": 79,
+          "fat": 27,
+          "notes": "Pilko nakit pannulle ja perunat uuniin. Käy myös Pirkka maustetut tikkuperunat tai muut perunat, joissa rasvaa alle 5 g/100 g. Lisää sipulia ja muita kasviksia halutessasi, tai tee vihanneksista salaatti kylkeen. Kurkkusalaattia vapaasti. Mausta esim. pippurilla ja grillimausteella.",
+          "items": [
+            {
+              "food": "Mummon maalaisranskanperunat (Mummon)",
+              "amount": 250,
+              "unit": "g"
+            },
+            {
+              "food": "Kalkkunanakki (Arla)",
+              "amount": 150,
+              "unit": "g"
+            },
+            {
+              "food": "Kasvis",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "Ananas",
+              "amount": 70,
+              "unit": "g"
+            },
+            {
+              "food": "Amerikkalainen kurkkusalaatti, sokeriton (Felix)",
+              "amount": 30,
+              "unit": "g"
+            },
+            {
+              "food": "Oliiviöljy (~2 tl)",
+              "amount": 10,
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "name": "Kanasalaatti",
+          "kcal": 665,
+          "protein": 39,
+          "carbs": 66,
+          "fat": 27,
+          "notes": "Kanaksi käy mikä tahansa vähärasvainen kanan fileesuikale, -leike tai -pihvi (esim. vuolukana). Riisikakkujen tilalle maissikakut (sama määrä) tai pasta. Fetan tilalle rasvaton raejuusto (sama määrä). Pähkinöiden tilalle auringonkukansiemenet (sama määrä). Mieleiset kasvikset; vältä herneitä ja maissia, koska niissä on selvästi enemmän energiaa.",
+          "items": [
+            {
+              "food": "Kanan fileesuikale, maustamaton (Kotimaista)",
+              "amount": 80,
+              "unit": "g"
+            },
+            {
+              "food": "Feta 3 %",
+              "amount": 40,
+              "unit": "g"
+            },
+            {
+              "food": "Riisikakku (6 kpl)",
+              "amount": 40,
+              "unit": "g"
+            },
+            {
+              "food": "Cashewpähkinät, suolattomat",
+              "amount": 25,
+              "unit": "g"
+            },
+            {
+              "food": "Kasvis",
+              "amount": 200,
+              "unit": "g"
+            },
+            {
+              "food": "Ananas",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "Oliiviöljy (~2 tl)",
+              "amount": 10,
+              "unit": "g"
+            }
+          ]
+        }
+      ]
+    },
+    "evening": {
+      "options": [
+        {
+          "name": "Puuro",
+          "kcal": 505,
+          "protein": 22,
+          "carbs": 69,
+          "fat": 15,
+          "notes": "Annostele kaurahiutaleet ja ripaus suolaa (halutessasi piparkakkumaustetta tai kardemummaa). Lämmitä mikrossa välillä sekoittaen, kunnes koostumus on sopivan paksu, tai keitä kattilassa sekoittaen. Lisää höysteet. Mausta esim. kanelilla tai sokeroimattomalla mehukeitolla. Pähkinävoin tilalle käy myös yli 80 % tumma suklaa.",
+          "items": [
+            {
+              "food": "Kaurahiutaleet",
+              "amount": 50,
+              "unit": "g"
+            },
+            {
+              "food": "Raejuusto, rasvaton, laktoositon",
+              "amount": 50,
+              "unit": "g"
+            },
+            {
+              "food": "Banaani (1 kpl)",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "Marjasekoitus, pakaste",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "Pähkinävoi (vapaavalintainen)",
+              "amount": 20,
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "name": "Jogurtti ja mysli",
+          "kcal": 494,
+          "protein": 27,
+          "carbs": 78,
+          "fat": 7,
+          "notes": "Sekoita jugurtti ja proteiinijauhe lusikalla kulhossa. Lisää loput ainekset.",
+          "items": [
+            {
+              "food": "A+ kreikkalainen luonnonjogurtti, rasvaton, laktoositon (Valio) (~200 ml)",
+              "amount": 200,
+              "unit": "g"
+            },
+            {
+              "food": "Kilomysli (Pirkka)",
+              "amount": 40,
+              "unit": "g"
+            },
+            {
+              "food": "Banaani (1 kpl)",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "Marjasekoitus, pakaste",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "Heraisolaatti (Ptvlabs)",
+              "amount": 10,
+              "unit": "g"
+            },
+            {
+              "food": "Cashewpähkinät, suolattomat (~1 rkl)",
+              "amount": 10,
+              "unit": "g"
+            },
+            {
+              "food": "Hunaja (~1,5 tl)",
+              "amount": 10,
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "name": "Kauraleipä kananmunalla",
+          "kcal": 511,
+          "protein": 28,
+          "carbs": 61,
+          "fat": 17,
+          "notes": "Paista kananmuna, keltuainen puolikypsäksi. Lisää suolaa, pippuria ja mausteita tai tuoreita yrttejä (esim. persilja). Munakkaaseen voi lisätä paprikaa, tomaattia, herkkusieniä tai muita vihanneksia. Paahda leivät ja lisää kananmuna päälle. Päälle esim. kurkkua, paprikaa tai tomaattia. Omenan tilalle käy muu hedelmä.",
+          "items": [
+            {
+              "food": "Kauraleipä",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "Omega-kananmuna",
+              "amount": 120,
+              "unit": "g"
+            },
+            {
+              "food": "Vihanneksia, oma valinta",
+              "amount": 100,
+              "unit": "g"
+            },
+            {
+              "food": "Omena, pieni (1 kpl)",
+              "amount": 150,
+              "unit": "g"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

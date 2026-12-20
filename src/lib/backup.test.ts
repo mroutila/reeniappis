@@ -50,6 +50,24 @@ describe('backup', () => {
     expect(old.ok && old.backup.weights).toEqual([]);
   });
 
+  it('round-trips meal plans and ticks, and keeps the active meal plan', () => {
+    const mealPlan = { id: 'm1', name: 'Meals', importedAt: '2026-12-20T00:00:00.000Z', meals: { breakfast: { options: [{ name: 'Oats', items: [{ name: 'Oats', amount: 80, unit: 'g', kcal: 300 }] }] } } };
+    const mealLogs = [{ id: '2026-12-20:breakfast', date: '2026-12-20', slot: 'breakfast' as const, eaten: true, option: 0 }];
+    const b = makeBackup({ plans: [plan], sessions, overrides: [], settings: { ...settings, activeMealPlanId: 'm1' }, mealPlans: [mealPlan], mealLogs });
+    const r = parseBackup(JSON.stringify(b));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.backup.mealPlans).toEqual([mealPlan]);
+    expect(r.backup.mealLogs).toEqual(mealLogs);
+    expect(r.backup.settings.activeMealPlanId).toBe('m1');
+    const damaged = parseBackup(JSON.stringify({ ...b, mealPlans: [{ ...mealPlan, meals: { brunch: { items: [] } } }] }));
+    expect(damaged.ok).toBe(false);
+    const legacy = parseBackup(JSON.stringify({ ...b, mealPlans: [{ ...mealPlan, meals: { breakfast: { items: [{ name: 'Oats' }] } } }] }));
+    expect(legacy.ok && legacy.backup.mealPlans[0].meals.breakfast).toEqual({ options: [{ items: [{ name: 'Oats' }] }] });
+    const older = parseBackup(JSON.stringify({ ...b, version: 4, mealPlans: undefined, mealLogs: undefined }));
+    expect(older.ok && older.backup.mealPlans).toEqual([]);
+  });
+
   it('accepts a backup with no plan', () => {
     const r = parseBackup(JSON.stringify(makeBackup({ plans: [], sessions: [], overrides: [], settings })));
     expect(r.ok).toBe(true);
@@ -87,11 +105,11 @@ describe('backup', () => {
     expect(typeof id).toBe('string');
     expect(r.backup.sessions[0].entries[0].exerciseId).toBe(id);
     expect(r.backup.overrides[0].exercise).toBe(id);
-    expect(r.backup.version).toBe(4);
+    expect(r.backup.version).toBe(5);
   });
 
   it('rejects a newer format version', () => {
-    const r = parseBackup(JSON.stringify({ ...makeBackup({ plans: [plan], sessions, overrides: [], settings }), version: 5 }));
+    const r = parseBackup(JSON.stringify({ ...makeBackup({ plans: [plan], sessions, overrides: [], settings }), version: 6 }));
     expect(r.ok).toBe(false);
   });
 
