@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { foldLine, icsText, planToIcs, workoutDescription } from './calendar.ts';
+import { foldLine, icsText, plansToIcs, planToIcs, workoutDescription } from './calendar.ts';
 import type { Plan } from './types.ts';
 
 const plan: Plan = {
@@ -69,5 +69,30 @@ describe('planToIcs', () => {
     expect(dates).toEqual(['20261207', '20261209', '20261211']);
     expect(summaries).toEqual(['Strength B', 'Strength A', 'Strength B']);
     expect(planToIcs(rot, { start: sat, weeks: 1, days: [], now }).ok).toBe(false);
+  });
+});
+
+describe('plansToIcs', () => {
+  const run: Plan = {
+    id: 'run', name: 'Running', unit: 'kg', importedAt: '2026-12-02T00:00:00.000Z',
+    workouts: [{ id: 'l', name: 'Long run', exercises: [] }],
+    schedule: { type: 'weekdays', days: { sun: 'l' } },
+  };
+  const strength: Plan = { ...plan, schedule: { type: 'rotation', order: ['a', 'b'] } };
+
+  it('puts every active plan in one file, each event titled with its plan', () => {
+    const r = plansToIcs([{ plan: strength, days: ['mon', 'thu'], startWorkoutId: 'b' }, { plan: run }], { start: sat, weeks: 1, now }, 'Reeniäppi');
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const ics = unfold(r.ics);
+    expect(ics).toContain('X-WR-CALNAME:Reeniäppi');
+    expect(ics).toContain('SUMMARY:Marathon prep\\, strength: Strength B');
+    expect(ics).toContain('SUMMARY:Running: Long run');
+    expect(r.events).toBe(3);
+  });
+
+  it('names the plan that needs fixing', () => {
+    const r = plansToIcs([{ plan: run }, { plan: strength }], { start: sat, weeks: 1, now }, 'Both');
+    expect(r).toEqual({ ok: false, error: 'Marathon prep, strength: Pick the days you train on.' });
   });
 });

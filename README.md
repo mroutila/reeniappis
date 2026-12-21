@@ -4,7 +4,7 @@ A free, simple gym log. Import your training plan as JSON, log your sets, and th
 
 Runs entirely in the browser. There's no server and no account, and all data stays on your device.
 
-**Status:** M1–M4 from the spec, workout planning P1–P5, body weight logging (W1) and meal plan steps R1–R4: import or build meal plans in the app, keep several and switch between them, tick off today's meals in the Food tab, change amounts or add foods for one day, and see today's macros against the plan in History → Food, plus each day's match over time with a 90–110% band and the average. Optional next: R5 (shopping list, Fineli lookup).
+**Status:** M1–M4 from the spec, workout planning P1–P5, two active plans (A1–A3: Train shows today's workout from each, one calendar file for both), body weight logging (W1) and meal plan steps R1–R4: import or build meal plans in the app, keep several and switch between them, tick off today's meals in the Food tab, change amounts or add foods for one day, and see today's macros against the plan in History → Food, plus each day's match over time with a 90–110% band and the average. Optional next: R5 (shopping list, Fineli lookup).
 
 ## Run it
 

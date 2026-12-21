@@ -102,6 +102,16 @@ export async function savePlan(plan: Plan, activate = true): Promise<void> {
   });
 }
 
+/** Set the active plans (at most two). The unit setting follows the first. */
+export async function setActivePlans(ids: string[]): Promise<void> {
+  await db.transaction('rw', db.plans, db.settings, async () => {
+    const plans = await db.plans.toArray();
+    const active = activePlans(plans, ids);
+    const s = migrateSettings((await db.settings.get('settings')) ?? DEFAULT_SETTINGS);
+    await db.settings.put({ ...s, activePlanIds: active.map((p) => p.id), ...(active[0] ? { unit: active[0].unit } : {}) });
+  });
+}
+
 /** Make this the only active plan. */
 export async function setActivePlan(plan: Plan): Promise<void> {
   const s = migrateSettings((await db.settings.get('settings')) ?? DEFAULT_SETTINGS);

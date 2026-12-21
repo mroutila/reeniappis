@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeAfterDelete, activePlan, activePlans, duplicatePlan, migrateSettings, sortPlans, storedActiveIds } from './plans.ts';
+import { activeAfterDelete, activePlan, activePlans, duplicatePlan, migrateSettings, sortPlans, storedActiveIds, withActivePlan, withoutActivePlan } from './plans.ts';
 import type { Plan } from './types.ts';
 
 const mk = (id: string, importedAt: string): Plan => ({
@@ -52,5 +52,16 @@ describe('plans', () => {
     expect(m.activePlanIds).toEqual(['dec']);
     expect('activePlanId' in m).toBe(false);
     expect(migrateSettings(m)).toBe(m);
+  });
+
+  it('adds, replaces and removes active plans, keeping at least one', () => {
+    const feb = mk('feb', '2027-02-01T00:00:00.000Z');
+    const all = [dec, jan, feb];
+    expect(withActivePlan(all, ['dec'], 'feb')).toEqual(['feb', 'dec']);
+    expect(withActivePlan(all, ['dec', 'feb'], 'jan')).toEqual(['feb', 'dec']);
+    expect(withActivePlan(all, ['dec', 'feb'], 'jan', 'dec')).toEqual(['feb', 'jan']);
+    expect(withActivePlan(all, ['dec'], 'dec')).toEqual(['dec']);
+    expect(withoutActivePlan(all, ['dec', 'feb'], 'feb')).toEqual(['dec']);
+    expect(withoutActivePlan(all, ['dec'], 'dec')).toEqual(['dec']);
   });
 });

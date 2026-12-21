@@ -55,3 +55,22 @@ export function activeAfterDelete(plans: Plan[], deletedId: string, ids: string[
   const left = plans.filter((p) => p.id !== deletedId);
   return activePlans(left, activePlans(plans, ids).map((p) => p.id).filter((id) => id !== deletedId)).map((p) => p.id);
 }
+
+/**
+ * Make a plan active next to the current ones. With two already active, `replaceId` says which
+ * one it takes the place of; without it, nothing changes.
+ */
+export function withActivePlan(plans: Plan[], ids: string[], id: string, replaceId?: string): string[] {
+  const current = activePlans(plans, ids).map((p) => p.id);
+  if (current.includes(id)) return current;
+  const kept = replaceId ? current.filter((x) => x !== replaceId) : current;
+  if (kept.length >= MAX_ACTIVE) return current;
+  return activePlans(plans, [...kept, id]).map((p) => p.id);
+}
+
+/** Stop using a plan; the last active plan stays active. */
+export function withoutActivePlan(plans: Plan[], ids: string[], id: string): string[] {
+  const current = activePlans(plans, ids).map((p) => p.id);
+  const left = current.filter((x) => x !== id);
+  return left.length ? left : current;
+}

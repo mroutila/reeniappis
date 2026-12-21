@@ -3,11 +3,11 @@ import { CalendarExport } from '../components/CalendarExport.tsx';
 import { Confirm } from '../components/Confirm.tsx';
 import { downloadText } from '../lib/backup.ts';
 import type { Data } from '../lib/db.ts';
-import { deletePlan, savePlan, setActivePlan } from '../lib/db.ts';
+import { deletePlan, savePlan, setActivePlan, setActivePlans } from '../lib/db.ts';
 import { rangeLabel, weightLabel } from '../lib/kind.ts';
 import { parsePlan, planFileName, planToJson } from '../lib/plan.ts';
 import { knownExercises, knownIdMap, newPlan } from '../lib/planEdit.ts';
-import { duplicatePlan, sortPlans } from '../lib/plans.ts';
+import { duplicatePlan, MAX_ACTIVE, sortPlans, withActivePlan, withoutActivePlan } from '../lib/plans.ts';
 import { samplePlan } from '../lib/samplePlan.ts';
 import { scheduleSummary } from '../lib/schedule.ts';
 import type { Plan } from '../lib/types.ts';
@@ -45,7 +45,10 @@ export function PlanScreen({ data, reload, startNew = false, onStarted }: Props)
   }, []);
   const hasDraft = data.sessions.some((s) => s.status === 'draft');
   const { plan } = data;
-  const others = sortPlans(data.plans, plan ? [plan.id] : []).filter((p) => p.id !== plan?.id);
+  const active = data.activePlans;
+  const activeIds = active.map((p) => p.id);
+  const others = sortPlans(data.plans, activeIds).filter((p) => !activeIds.includes(p.id));
+  const [choosing, setChoosing] = useState<string | null>(null);
 
   const [sampleMsg, setSampleMsg] = useState('');
   const downloadSample = () => {
@@ -93,6 +96,21 @@ export function PlanScreen({ data, reload, startNew = false, onStarted }: Props)
     setMsg(`"${p.name}" is now your active plan.`);
   };
 
+  const makeActive = async (p: Plan, replaceId?: string) => {
+    const before = activeIds;
+    await setActivePlans(withActivePlan(data.plans, before, p.id, replaceId));
+    await reload();
+    setChoosing(null);
+    const replaced = active.find((a) => a.id === replaceId);
+    setMsg(replaced ? `"${p.name}" is now active instead of "${replaced.name}".` : `"${p.name}" is now active${before.length ? ` alongside "${active[0].name}"` : ''}.`);
+  };
+
+  const stopUsing = async (p: Plan) => {
+    await setActivePlans(withoutActivePlan(data.plans, activeIds, p.id));
+    await reload();
+    setMsg(`Stopped using "${p.name}". It stays in your plans.`);
+  };
+
   const remove = async (p: Plan) => {
     await deletePlan(p.id);
     await reload();
@@ -137,34 +155,46 @@ export function PlanScreen({ data, reload, startNew = false, onStarted }: Props)
         </p>
       )}
 
-      {plan && (
-        <article class="card featured">
-          <p class="eyebrow">Active plan</p>
-          <h2 class="h">{plan.name}</h2>
-          <p>{scheduleSummary(plan)}</p>
-          <div class="row">
-            <button type="button" class="btn" disabled={hasDraft} onClick={() => setEditing({ plan, isNew: false, activate: true })}>
-              Edit
-            </button>
-            <button
-              type="button"
-              class="btn ghost"
-              onClick={() => setEditing({ plan: duplicatePlan(plan), isNew: true, activate: false })}
-            >
-              Duplicate
-            </button>
-          </div>
-          <ExportPlan plan={plan} />
-          <CalendarExport plan={plan} sessions={data.sessions} isActive />
-          <PlanDetails plan={plan} />
-          {!hasDraft && (
-            <Confirm
-              label="Delete plan"
-              question={`Delete "${plan.name}"?${others.length ? ` "${others[0].name}" becomes your active plan.` : ''} Your workout history is kept.`}
-              confirmLabel="Delete plan"
-              onConfirm={() => remove(plan)}
-            />
-          )}
+      {active.length > 1 && <h3 class="section-title">Active plans</h3>}
+      {active.map((p) => {
+        const other = active.find((x) => x.id !== p.id);
+        return (
+          <article class="card featured" key={p.id}>
+            <p class="eyebrow">Active plan</p>
+            <h2 class="h">{p.name}</h2>
+            <p>{scheduleSummary(p)}</p>
+            <div class="row">
+              <button type="button" class="btn" disabled={hasDraft} onClick={() => setEditing({ plan: p, isNew: false, activate: true })}>
+                Edit
+              </button>
+              <button type="button" class="btn ghost" onClick={() => setEditing({ plan: duplicatePlan(p), isNew: true, activate: false })}>
+                Duplicate
+              </button>
+              {other && (
+                <button type="button" class="btn ghost" disabled={hasDraft} onClick={() => stopUsing(p)}>
+                  Stop using
+                </button>
+              )}
+            </div>
+            <ExportPlan plan={p} />
+            {active.length === 1 && <CalendarExport plans={[p]} sessions={data.sessions} isActive />}
+            <PlanDetails plan={p} />
+            {!hasDraft && (
+              <Confirm
+                label="Delete plan"
+                question={`Delete "${p.name}"?${
+                  other ? ` "${other.name}" stays active.` : others.length ? ` "${others[0].name}" becomes your active plan.` : ''
+                } Your workout history is kept.`}
+                confirmLabel="Delete plan"
+                onConfirm={() => remove(p)}
+              />
+            )}
+          </article>
+        );
+      })}
+      {active.length > 1 && (
+        <article class="card">
+          <CalendarExport plans={active} sessions={data.sessions} isActive title="Add all active plans to calendar" />
         </article>
       )}
 
@@ -178,23 +208,52 @@ export function PlanScreen({ data, reload, startNew = false, onStarted }: Props)
             </span>
           </div>
           <p class="muted">{scheduleSummary(p)}</p>
-          <div class="row">
-            <button type="button" class="btn" disabled={hasDraft} onClick={() => use(p)}>
-              Use this plan
-            </button>
-            <button type="button" class="btn ghost" onClick={() => setEditing({ plan: p, isNew: false, activate: false })}>
-              Edit
-            </button>
-            <button type="button" class="btn ghost" onClick={() => setEditing({ plan: duplicatePlan(p), isNew: true, activate: false })}>
-              Duplicate
-            </button>
-          </div>
+          {choosing === p.id ? (
+            <div class="confirm" role="group" aria-label={`Make ${p.name} active`}>
+              <p>Two plans can be active. Which one should "{p.name}" replace?</p>
+              <div class="row">
+                {active.map((a) => (
+                  <button type="button" class="btn" key={a.id} onClick={() => makeActive(p, a.id)}>
+                    Instead of {a.name}
+                  </button>
+                ))}
+                <button type="button" class="btn ghost" onClick={() => setChoosing(null)}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div class="row">
+              {active.length < MAX_ACTIVE ? (
+                <>
+                  <button type="button" class="btn" disabled={hasDraft} onClick={() => makeActive(p)}>
+                    {active.length ? 'Use alongside' : 'Use this plan'}
+                  </button>
+                  {active.length > 0 && (
+                    <button type="button" class="btn ghost" disabled={hasDraft} onClick={() => use(p)}>
+                      Switch to this plan
+                    </button>
+                  )}
+                </>
+              ) : (
+                <button type="button" class="btn" disabled={hasDraft} onClick={() => setChoosing(p.id)}>
+                  Make active
+                </button>
+              )}
+              <button type="button" class="btn ghost" onClick={() => setEditing({ plan: p, isNew: false, activate: false })}>
+                Edit
+              </button>
+              <button type="button" class="btn ghost" onClick={() => setEditing({ plan: duplicatePlan(p), isNew: true, activate: false })}>
+                Duplicate
+              </button>
+            </div>
+          )}
           <details>
             <summary>Show exercises</summary>
             <PlanDetails plan={p} />
           </details>
           <ExportPlan plan={p} />
-          <CalendarExport plan={p} sessions={data.sessions} isActive={false} />
+          <CalendarExport plans={[p]} sessions={data.sessions} isActive={false} />
           <Confirm
             label="Delete plan"
             question={`Delete "${p.name}"? Your workout history is kept.`}

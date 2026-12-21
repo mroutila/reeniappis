@@ -81,45 +81,69 @@ function eventTimes(date: Date, time: CalendarOptions['time']): string[] {
 }
 
 export function planToIcs(plan: Plan, opts: CalendarOptions): CalendarResult {
-  const s = plan.schedule;
-  if (!s) return { ok: false, error: 'This plan has no schedule. Add weekdays or a rotation in the plan editor first.' };
+  return plansToIcs([{ plan, days: opts.days, startWorkoutId: opts.startWorkoutId }], opts, plan.name);
+}
+
+/** One plan in a calendar file, with its rotation settings. */
+export interface CalendarPlan {
+  plan: Plan;
+  /** Rotation only: the weekdays you train on. */
+  days?: DayKey[];
+  /** Rotation only: the workout to begin with. */
+  startWorkoutId?: string;
+}
+
+/**
+ * Several plans in one calendar file (e.g. all active plans). With more than one plan, each event
+ * is titled with its plan's name ("Strength: Day A"), and problems name the plan.
+ */
+export function plansToIcs(items: CalendarPlan[], opts: Omit<CalendarOptions, 'days' | 'startWorkoutId'>, calendarName: string): CalendarResult {
+  if (items.length === 0) return { ok: false, error: 'There is no plan to export.' };
   const weeks = Math.max(1, Math.min(52, Math.round(opts.weeks)));
   const stamp = utcStamp(opts.now ?? new Date());
   const start = new Date(opts.start.getFullYear(), opts.start.getMonth(), opts.start.getDate());
+  const several = items.length > 1;
   const events: string[][] = [];
-  const event = (uid: string, date: Date, w: Workout, extra: string[] = []) => [
-    'BEGIN:VEVENT',
-    `UID:${uid}@reeniappi`,
-    `DTSTAMP:${stamp}`,
-    ...eventTimes(date, opts.time),
-    ...extra,
-    `SUMMARY:${icsText(w.name)}`,
-    `DESCRIPTION:${icsText(workoutDescription(w, opts.appUrl))}`,
-    ...(opts.appUrl ? [`URL:${opts.appUrl}`] : []),
-    'CATEGORIES:TRAINING',
-    'END:VEVENT',
-  ];
 
-  if (s.type === 'weekdays') {
-    for (const d of DAYS) {
-      const w = s.days[d.key] ? plan.workouts.find((x) => x.id === s.days[d.key]) : undefined;
-      if (!w) continue;
-      // One repeating event per training day, so the calendar stays tidy and editable as a series.
-      events.push(event(`${plan.id}-${w.id}-${d.key}`, firstOn(start, d.key), w, [`RRULE:FREQ=WEEKLY;BYDAY=${ICS_DAY[d.key]};COUNT=${weeks}`]));
-    }
-    if (events.length === 0) return { ok: false, error: 'The schedule has no workout days yet.' };
-  } else {
-    const order = s.order.map((id) => plan.workouts.find((w) => w.id === id)).filter((w): w is Workout => w !== undefined);
-    if (order.length === 0) return { ok: false, error: 'The rotation has no workouts yet.' };
-    const days = new Set(opts.days ?? []);
-    if (days.size === 0) return { ok: false, error: 'Pick the days you train on.' };
-    let i = Math.max(0, order.findIndex((w) => w.id === opts.startWorkoutId));
-    for (let n = 0; n < weeks * 7; n++) {
-      const date = addDays(start, n);
-      if (!days.has(dayKey(date))) continue;
-      const w = order[i % order.length];
-      events.push(event(`${plan.id}-${ymd(date)}`, date, w));
-      i++;
+  for (const { plan, days: pickedDays, startWorkoutId } of items) {
+    const s = plan.schedule;
+    const fail = (error: string): CalendarResult => ({ ok: false, error: several ? `${plan.name}: ${error}` : error });
+    if (!s) return fail('This plan has no schedule. Add weekdays or a rotation in the plan editor first.');
+    const event = (uid: string, date: Date, w: Workout, extra: string[] = []) => [
+      'BEGIN:VEVENT',
+      `UID:${uid}@reeniappi`,
+      `DTSTAMP:${stamp}`,
+      ...eventTimes(date, opts.time),
+      ...extra,
+      `SUMMARY:${icsText(several ? `${plan.name}: ${w.name}` : w.name)}`,
+      `DESCRIPTION:${icsText(workoutDescription(w, opts.appUrl))}`,
+      ...(opts.appUrl ? [`URL:${opts.appUrl}`] : []),
+      'CATEGORIES:TRAINING',
+      'END:VEVENT',
+    ];
+    const before = events.length;
+
+    if (s.type === 'weekdays') {
+      for (const d of DAYS) {
+        const w = s.days[d.key] ? plan.workouts.find((x) => x.id === s.days[d.key]) : undefined;
+        if (!w) continue;
+        // One repeating event per training day, so the calendar stays tidy and editable as a series.
+        events.push(event(`${plan.id}-${w.id}-${d.key}`, firstOn(start, d.key), w, [`RRULE:FREQ=WEEKLY;BYDAY=${ICS_DAY[d.key]};COUNT=${weeks}`]));
+      }
+      if (events.length === before) return fail('The schedule has no workout days yet.');
+    } else {
+      const order = s.order.map((id) => plan.workouts.find((w) => w.id === id)).filter((w): w is Workout => w !== undefined);
+      if (order.length === 0) return fail('The rotation has no workouts yet.');
+      const days = new Set(pickedDays ?? []);
+      if (days.size === 0) return fail('Pick the days you train on.');
+      let i = Math.max(0, order.findIndex((w) => w.id === startWorkoutId));
+      for (let n = 0; n < weeks * 7; n++) {
+        const date = addDays(start, n);
+        if (!days.has(dayKey(date))) continue;
+        const w = order[i % order.length];
+        events.push(event(`${plan.id}-${ymd(date)}`, date, w));
+        i++;
+      }
     }
   }
 
@@ -129,7 +153,7 @@ export function planToIcs(plan: Plan, opts: CalendarOptions): CalendarResult {
     'PRODID:-//Reeniappi//Workout plan//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    `X-WR-CALNAME:${icsText(plan.name)}`,
+    `X-WR-CALNAME:${icsText(calendarName)}`,
     ...events.flat(),
     'END:VCALENDAR',
   ];
