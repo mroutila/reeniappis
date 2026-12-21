@@ -163,6 +163,7 @@ function SessionList({ data, reload }: { data: Data; reload: () => Promise<unkno
   const unit = data.settings.unit;
   const done = data.sessions.filter((s) => s.status === 'done').sort((a, b) => (a.date < b.date ? 1 : -1));
   // Show today's name for exercises renamed since they were logged.
+  const planName = new Map(data.plans.map((p) => [p.id, p.name]));
   const currentName = new Map<string, string>();
   const kindOf = new Map<string, ExerciseKind>();
   for (const w of [...data.plans.filter((p) => p.id !== data.plan?.id), ...(data.plan ? [data.plan] : [])].flatMap((p) => p.workouts)) {
@@ -197,6 +198,7 @@ function SessionList({ data, reload }: { data: Data; reload: () => Promise<unkno
                 {new Date(s.date).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}
               </span>
             </div>
+            {data.plans.length > 1 && s.planId && planName.get(s.planId) && <p class="muted plan-of">{planName.get(s.planId)}</p>}
             <ul class="history-list">
               {s.entries.map((e, i) => {
                 const sets = e.sets.filter(isCompleted);

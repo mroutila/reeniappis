@@ -427,3 +427,9 @@ details.calendar summary { min-height: 44px; display: flex; align-items: center;
 .chart .band text, .chart .ref text { font-size: 11px; }
 .chart .ref line { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .macro-pick { margin-top: 4px; }
+
+/* Two active plans on Train */
+.plan-today + .plan-today { margin-top: 22px; padding-top: 14px; border-top: 1.5px solid var(--line); }
+.other-workouts { margin: 4px 0 8px; }
+.other-workouts > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--muted); }
+.plan-of { margin: -4px 0 6px; font-size: 0.9rem; }

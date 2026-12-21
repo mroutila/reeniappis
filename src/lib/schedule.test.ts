@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parsePlan, planToObject } from './plan.ts';
 import { removeWorkout, setSchedule, validatePlan } from './planEdit.ts';
-import { dayKey, scheduleStatus, scheduleSummary } from './schedule.ts';
+import { dayKey, planOfSession, scheduleStatus, scheduleSummary, sessionsForPlan } from './schedule.ts';
 import type { Plan, Session } from './types.ts';
 
 const ex = { id: 'x', name: 'Row', kind: 'weight' as const, sets: 3, repMin: 8, repMax: 10, increment: 2, start: 20 };
@@ -118,5 +118,28 @@ describe('schedule in plans', () => {
       'Schedule: add at least one workout to the rotation, or choose "No schedule".',
     );
     expect(validatePlan(weekdays)).toEqual([]);
+  });
+});
+
+describe('two active plans', () => {
+  const copy: Plan = { ...rotation, id: 'copy' };
+  const from = (planId: string, workoutId: string, at: Date): Session => ({ ...done(workoutId, at), planId });
+
+  it('moves a rotation on only with its own workouts, even when the plans share workout ids', () => {
+    const sessions = [from('copy', 'a', new Date(2026, 11, 1, 9))];
+    expect(scheduleStatus(rotation, sessions, wed)).toEqual({ kind: 'next', workout: base.workouts[0] });
+    expect(scheduleStatus(copy, sessions, wed)).toEqual({ kind: 'next', workout: base.workouts[1] });
+  });
+
+  it('counts older workouts with no plan noted for every plan', () => {
+    const old = done('a', new Date(2026, 11, 1, 9));
+    expect(sessionsForPlan(rotation, [old, from('copy', 'b', wed)])).toEqual([old]);
+    expect(scheduleStatus(copy, [old], wed)).toEqual({ kind: 'next', workout: base.workouts[1] });
+  });
+
+  it("finds a workout's plan by its plan id, else by its workout", () => {
+    expect(planOfSession(from('copy', 'a', wed), [rotation, copy])?.id).toBe('copy');
+    expect(planOfSession(done('b', wed), [weekdays, copy])?.id).toBe(weekdays.id);
+    expect(planOfSession({ ...done('zz', wed), workoutName: 'Nope' }, [rotation])).toBe(undefined);
   });
 });

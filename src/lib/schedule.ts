@@ -23,6 +23,22 @@ const sameLocalDay = (a: Date, b: Date) =>
 /** Does a session belong to this workout? By id; by name for sessions from before workout ids. */
 export const sessionIsWorkout = (s: Session, w: Workout) => (s.workoutId ? s.workoutId === w.id : s.workoutName === w.name);
 
+/**
+ * The workouts that count for a plan's schedule: those done from this plan, and older ones
+ * recorded before plans were noted on workouts. Another plan's workouts don't move this plan on,
+ * even when the two plans share workouts (a duplicated plan keeps the workout ids).
+ */
+export const sessionsForPlan = (plan: Plan, sessions: Session[]): Session[] =>
+  sessions.filter((s) => s.planId === undefined || s.planId === plan.id);
+
+/** The plan a workout in progress (or done) came from, among the given plans. */
+export function planOfSession(s: Session, plans: Plan[]): Plan | undefined {
+  return (
+    plans.find((p) => p.id === s.planId) ??
+    plans.find((p) => p.workouts.some((w) => sessionIsWorkout(s, w)))
+  );
+}
+
 export type ScheduleStatus =
   | { kind: 'none' }
   /** Weekday schedule: this workout is on today and not done yet. */
@@ -70,9 +86,10 @@ export function rotationPosition(order: Workout[], sessions: Session[]): { posit
 }
 
 /** What the Train tab should suggest right now. */
-export function scheduleStatus(plan: Plan, sessions: Session[], now: Date = new Date()): ScheduleStatus {
+export function scheduleStatus(plan: Plan, allSessions: Session[], now: Date = new Date()): ScheduleStatus {
   const s = plan.schedule;
   if (!s) return { kind: 'none' };
+  const sessions = sessionsForPlan(plan, allSessions);
   const done = sessions.filter((x) => x.status === 'done').sort((a, b) => (a.date < b.date ? 1 : -1));
   const doneToday = (w: Workout) => done.some((x) => sessionIsWorkout(x, w) && sameLocalDay(new Date(x.date), now));
 

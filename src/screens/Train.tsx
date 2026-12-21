@@ -9,7 +9,7 @@ import { nextWeight, type Suggestion } from '../lib/progression.ts';
 import { addSet, applyWeightToOpenSets, startSession } from '../lib/session.ts';
 import type { DayKey, Entry, Exercise, Override, Plan, Session, SetLog, Unit, Workout } from '../lib/types.ts';
 import { rangeLabel, repsHeader, weightHeader, weightLabel } from '../lib/kind.ts';
-import { DAYS, scheduleStatus } from '../lib/schedule.ts';
+import { DAYS, planOfSession, type ScheduleStatus, scheduleStatus } from '../lib/schedule.ts';
 
 interface Props {
   data: Data;
@@ -24,35 +24,70 @@ export function Train({ data, onDraft, onOverride, reload, goPlan }: Props) {
   if (!plan) {
     return <Welcome data={data} reload={reload} onCreate={() => goPlan('new')} onImport={() => goPlan()} />;
   }
-
-  const suggest = (ex: Exercise) =>
-    nextWeight(ex, sessions, overrides.find((o) => o.exercise === ex.id), settings.progressionMode, settings.unit);
+  const plans = data.activePlans.length ? data.activePlans : [plan];
+  const solo = plans.length === 1;
+  // One plan: the unit setting, as before. Two plans: each plan's own unit.
+  const unitOf = (p: Plan): Unit => (solo ? settings.unit : p.unit);
+  const suggestIn = (unit: Unit) => (ex: Exercise) =>
+    nextWeight(ex, sessions, overrides.find((o) => o.exercise === ex.id), settings.progressionMode, unit);
 
   const draft = sessions.find((s) => s.status === 'draft');
   if (draft) {
-    return <Logger draft={draft} plan={plan} suggest={suggest} unit={settings.unit} onDraft={onDraft} onOverride={onOverride} reload={reload} />;
+    const from = planOfSession(draft, plans) ?? planOfSession(draft, data.plans) ?? plan;
+    const unit = draft.unit ?? unitOf(from);
+    return <Logger draft={draft} plan={from} suggest={suggestIn(unit)} unit={unit} onDraft={onDraft} onOverride={onOverride} reload={reload} />;
   }
 
-  const start = (w: Workout) => onDraft(startSession(w, sessions, overrides, settings.progressionMode, settings.unit, new Date(), plan.id));
-  const status = scheduleStatus(plan, sessions);
-  const featured = status.kind === 'today' || status.kind === 'next' ? status.workout : null;
-  const others = plan.workouts.filter((w) => w.id !== featured?.id);
-  const dayName = (d?: DayKey) => (d ? DAYS.find((x) => x.key === d)?.long : undefined);
+  const today = plans.map((p) => ({ plan: p, status: scheduleStatus(p, sessions) }));
+  const anyDone = today.some((t) => t.status.kind === 'done');
 
   return (
     <section>
-      {featured ? (
-        <WorkoutPreview
-          workout={featured}
-          label={status.kind === 'today' ? 'Today' : 'Next up'}
-          featured
-          suggest={suggest}
-          unit={settings.unit}
-          onStart={() => start(featured)}
+      {today.map(({ plan: p, status }) => (
+        <PlanToday
+          key={p.id}
+          plan={p}
+          status={status}
+          solo={solo}
+          otherDone={anyDone && status.kind !== 'done'}
+          suggest={suggestIn(unitOf(p))}
+          unit={unitOf(p)}
+          onStart={(w) => onDraft(startSession(w, sessions, overrides, settings.progressionMode, unitOf(p), new Date(), p.id))}
         />
+      ))}
+    </section>
+  );
+}
+
+interface PlanTodayProps {
+  plan: Plan;
+  status: ScheduleStatus;
+  /** The only active plan: shown as before, without the plan's name. */
+  solo: boolean;
+  /** Another active plan's workout is already done today. */
+  otherDone: boolean;
+  suggest: (ex: Exercise) => Suggestion;
+  unit: Unit;
+  onStart: (w: Workout) => void;
+}
+
+/** One active plan's part of Train: today's (or the next) workout, then its other workouts. */
+function PlanToday({ plan, status, solo, otherDone, suggest, unit, onStart }: PlanTodayProps) {
+  const featured = status.kind === 'today' || status.kind === 'next' ? status.workout : null;
+  const others = plan.workouts.filter((w) => w.id !== featured?.id);
+  const dayName = (d?: DayKey) => (d ? DAYS.find((x) => x.key === d)?.long : undefined);
+  const eyebrow = (label: string) => (solo ? label : `${plan.name} · ${label}`);
+  const featuredLabel = status.kind === 'today' ? (otherDone ? 'Also planned today' : 'Today') : 'Next up';
+
+  const list = others.map((w) => <WorkoutPreview key={w.id} workout={w} suggest={suggest} unit={unit} onStart={() => onStart(w)} />);
+
+  return (
+    <div class={solo ? undefined : 'plan-today'}>
+      {featured ? (
+        <WorkoutPreview workout={featured} label={eyebrow(featuredLabel)} featured suggest={suggest} unit={unit} onStart={() => onStart(featured)} />
       ) : status.kind === 'rest' ? (
         <article class="card status-card">
-          <p class="eyebrow">Today</p>
+          <p class="eyebrow">{eyebrow('Today')}</p>
           <h2 class="h">Rest day</h2>
           {status.next && (
             <p class="muted">
@@ -62,7 +97,7 @@ export function Train({ data, onDraft, onOverride, reload, goPlan }: Props) {
         </article>
       ) : status.kind === 'done' ? (
         <article class="card status-card done-card">
-          <p class="eyebrow">Today</p>
+          <p class="eyebrow">{eyebrow('Today')}</p>
           <h2 class="h">✓ {status.workout.name} done</h2>
           {status.next && (
             <p class="muted">
@@ -72,14 +107,25 @@ export function Train({ data, onDraft, onOverride, reload, goPlan }: Props) {
           )}
         </article>
       ) : (
-        <h2 class="h">Choose today's workout</h2>
+        <h2 class="h">{solo ? "Choose today's workout" : `Choose a workout from ${plan.name}`}</h2>
       )}
 
-      {status.kind !== 'none' && others.length > 0 && <h3 class="section-title">{featured ? 'Other workouts' : 'Or pick a workout'}</h3>}
-      {others.map((w) => (
-        <WorkoutPreview key={w.id} workout={w} suggest={suggest} unit={settings.unit} onStart={() => start(w)} />
-      ))}
-    </section>
+      {solo || status.kind === 'none' ? (
+        <>
+          {status.kind !== 'none' && others.length > 0 && <h3 class="section-title">{featured ? 'Other workouts' : 'Or pick a workout'}</h3>}
+          {list}
+        </>
+      ) : (
+        others.length > 0 && (
+          <details class="other-workouts">
+            <summary>
+              Other workouts in {plan.name} ({others.length})
+            </summary>
+            {list}
+          </details>
+        )
+      )}
+    </div>
   );
 }
 
