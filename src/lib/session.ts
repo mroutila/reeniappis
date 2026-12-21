@@ -10,10 +10,12 @@ export function startSession(
   mode: ProgressionMode,
   unit: Unit,
   now: Date = new Date(),
+  planId?: string,
 ): Session {
   return {
     id: uid(),
     date: now.toISOString(),
+    ...(planId ? { planId } : {}),
     workoutId: workout.id,
     workoutName: workout.name,
     unit,

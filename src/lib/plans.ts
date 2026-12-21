@@ -1,17 +1,44 @@
-import type { Plan } from './types.ts';
+import type { Plan, Settings } from './types.ts';
 import { uid } from './util.ts';
 
 const newestFirst = (a: Plan, b: Plan) => (a.importedAt < b.importedAt ? 1 : a.importedAt > b.importedAt ? -1 : 0);
 
-/** The active plan: the chosen one, else the newest (data from before plan switching has no choice saved). */
-export function activePlan(plans: Plan[], activeId: string | undefined): Plan | null {
-  return plans.find((p) => p.id === activeId) ?? [...plans].sort(newestFirst)[0] ?? null;
+/** At most this many plans are active at once. */
+export const MAX_ACTIVE = 2;
+
+/** The active plan ids stored in settings, reading the older single `activePlanId` too. */
+export function storedActiveIds(s: Settings): string[] {
+  if (Array.isArray(s.activePlanIds)) return s.activePlanIds;
+  return s.activePlanId ? [s.activePlanId] : [];
 }
 
-/** Active plan first, then the rest newest first. */
-export function sortPlans(plans: Plan[], activeId: string | undefined): Plan[] {
-  const active = activePlan(plans, activeId);
-  return [...plans].sort((a, b) => (a.id === active?.id ? -1 : b.id === active?.id ? 1 : newestFirst(a, b)));
+/** Settings in the current shape: `activePlanIds` instead of the older `activePlanId`. */
+export function migrateSettings(s: Settings): Settings {
+  if (s.activePlanId === undefined) return s;
+  const { activePlanId: _old, ...rest } = s;
+  return { ...rest, activePlanIds: storedActiveIds(s) };
+}
+
+/**
+ * The active plans: the chosen ones that still exist (at most two), else the newest plan.
+ * Ordered as on the Plan tab (newest first), so Train always shows them in the same order.
+ */
+export function activePlans(plans: Plan[], ids: string[]): Plan[] {
+  const chosen = [...plans].sort(newestFirst).filter((p) => ids.includes(p.id)).slice(0, MAX_ACTIVE);
+  if (chosen.length) return chosen;
+  const newest = [...plans].sort(newestFirst)[0];
+  return newest ? [newest] : [];
+}
+
+/** The first active plan (the one Train shows until it shows them all). */
+export function activePlan(plans: Plan[], ids: string[]): Plan | null {
+  return activePlans(plans, ids)[0] ?? null;
+}
+
+/** Active plans first, then the rest; newest first within each. */
+export function sortPlans(plans: Plan[], ids: string[]): Plan[] {
+  const active = new Set(activePlans(plans, ids).map((p) => p.id));
+  return [...plans].sort((a, b) => Number(active.has(b.id)) - Number(active.has(a.id)) || newestFirst(a, b));
 }
 
 /**
@@ -23,9 +50,8 @@ export function duplicatePlan(p: Plan, now: Date = new Date()): Plan {
   return { ...copy, id: uid(), name: `${p.name} (copy)`, importedAt: now.toISOString() };
 }
 
-/** Which plan becomes active after deleting one: unchanged unless the active one was deleted. */
-export function activeAfterDelete(plans: Plan[], deletedId: string, activeId: string | undefined): string | undefined {
-  const current = activePlan(plans, activeId);
-  if (current && current.id !== deletedId) return current.id;
-  return activePlan(plans.filter((p) => p.id !== deletedId), undefined)?.id;
+/** The active plans after deleting one: the others stay; if none is left, the newest remaining plan. */
+export function activeAfterDelete(plans: Plan[], deletedId: string, ids: string[]): string[] {
+  const left = plans.filter((p) => p.id !== deletedId);
+  return activePlans(left, activePlans(plans, ids).map((p) => p.id).filter((id) => id !== deletedId)).map((p) => p.id);
 }

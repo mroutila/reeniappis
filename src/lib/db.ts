@@ -3,7 +3,7 @@ import type { Backup } from './backup.ts';
 import { migrateData } from './migrate.ts';
 import { normalizeMealPlan } from './meals.ts';
 import { activeMealAfterDelete } from './mealPlanEdit.ts';
-import { activeAfterDelete, activePlan } from './plans.ts';
+import { activeAfterDelete, activePlans, migrateSettings, storedActiveIds } from './plans.ts';
 import { finishedDate } from './session.ts';
 import type { MealLog, MealPlan, Override, Plan, Session, Settings, WeightEntry } from './types.ts';
 
@@ -57,8 +57,10 @@ db.version(6)
 export const DEFAULT_SETTINGS: Settings = { id: 'settings', unit: 'kg', progressionMode: 'any', theme: 'system' };
 
 export interface Data {
-  /** The active plan (what Train uses). */
+  /** The first active plan. */
   plan: Plan | null;
+  /** The active plans (at most two), in Plan tab order. */
+  activePlans: Plan[];
   /** Every saved plan. */
   plans: Plan[];
   /** Body weight readings, any order. */
@@ -82,10 +84,11 @@ export async function loadAll(): Promise<Data> {
     db.mealPlans.toArray(),
     db.mealLogs.toArray(),
   ]);
-  const s = settings ?? DEFAULT_SETTINGS;
+  const s = migrateSettings(settings ?? DEFAULT_SETTINGS);
   const newestMeal = [...mealPlans].sort((a, b) => (a.importedAt < b.importedAt ? 1 : -1))[0] ?? null;
   const mealPlan = mealPlans.find((m) => m.id === s.activeMealPlanId) ?? newestMeal;
-  return { plan: activePlan(plans, s.activePlanId), plans, sessions, overrides, settings: s, weights, mealPlan, mealPlans, mealLogs };
+  const active = activePlans(plans, storedActiveIds(s));
+  return { plan: active[0] ?? null, activePlans: active, plans, sessions, overrides, settings: s, weights, mealPlan, mealPlans, mealLogs };
 }
 
 /** Add or update a plan. With `activate`, it becomes the plan Train uses. History is shared by all plans. */
@@ -93,27 +96,28 @@ export async function savePlan(plan: Plan, activate = true): Promise<void> {
   await db.transaction('rw', db.plans, db.settings, async () => {
     await db.plans.put(plan);
     if (activate) {
-      const s = (await db.settings.get('settings')) ?? DEFAULT_SETTINGS;
-      await db.settings.put({ ...s, unit: plan.unit, activePlanId: plan.id });
+      const s = migrateSettings((await db.settings.get('settings')) ?? DEFAULT_SETTINGS);
+      await db.settings.put({ ...s, unit: plan.unit, activePlanIds: [plan.id] });
     }
   });
 }
 
+/** Make this the only active plan. */
 export async function setActivePlan(plan: Plan): Promise<void> {
-  const s = (await db.settings.get('settings')) ?? DEFAULT_SETTINGS;
-  await db.settings.put({ ...s, unit: plan.unit, activePlanId: plan.id });
+  const s = migrateSettings((await db.settings.get('settings')) ?? DEFAULT_SETTINGS);
+  await db.settings.put({ ...s, unit: plan.unit, activePlanIds: [plan.id] });
 }
 
-/** Delete a plan (workout history stays). If it was active, the newest remaining plan takes over. */
+/** Delete a plan (workout history stays). Other active plans stay; if none is left, the newest remaining plan takes over. */
 export async function deletePlan(id: string): Promise<void> {
   await db.transaction('rw', db.plans, db.settings, async () => {
     const plans = await db.plans.toArray();
-    const s = (await db.settings.get('settings')) ?? DEFAULT_SETTINGS;
-    const next = activeAfterDelete(plans, id, s.activePlanId);
+    const s = migrateSettings((await db.settings.get('settings')) ?? DEFAULT_SETTINGS);
+    const next = activeAfterDelete(plans, id, storedActiveIds(s));
     await db.plans.delete(id);
-    const nextPlan = plans.find((p) => p.id === next);
-    const { activePlanId: _old, ...rest } = s;
-    await db.settings.put(nextPlan ? { ...rest, activePlanId: nextPlan.id, unit: nextPlan.unit } : rest);
+    const first = plans.find((p) => p.id === next[0]);
+    const { activePlanIds: _old, ...rest } = s;
+    await db.settings.put(first ? { ...rest, activePlanIds: next, unit: first.unit } : rest);
   });
 }
 

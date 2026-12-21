@@ -20,6 +20,8 @@ describe('session helpers', () => {
   it('pre-fills every set at the suggested weight', () => {
     const s = startSession(workout, history, [], 'any', 'kg', new Date('2026-12-03T10:00:00Z'));
     expect(s.status).toBe('draft');
+    expect('planId' in s).toBe(false);
+    expect(startSession(workout, history, [], 'any', 'kg', new Date(), 'p1').planId).toBe('p1');
     expect(s.entries[0].exerciseId).toBe('bench');
     expect(s.entries[0].sets).toEqual([
       { weight: 62.5, reps: null, done: false },

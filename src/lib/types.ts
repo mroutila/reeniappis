@@ -66,6 +66,8 @@ export interface Session {
   /** Links to Workout.id (missing in older sessions; they match by name). */
   workoutId?: string;
   workoutName: string;
+  /** The plan the workout came from (missing in older sessions: they count for any plan with that workout). */
+  planId?: string;
   /** Unit the weights were logged in (missing in older sessions: use the settings unit). */
   unit?: Unit;
   status: 'draft' | 'done';
@@ -158,7 +160,9 @@ export interface Settings {
   backupReminderDays?: number;
   /** "Later" on the reminder hides it until this time (ISO). */
   backupSnoozedUntil?: string;
-  /** The plan Train uses. Missing = the newest plan. */
+  /** The plans Train uses (at most two), in Plan tab order. Missing or empty = the newest plan. */
+  activePlanIds?: string[];
+  /** Before two active plans: the one plan Train used. Read only to migrate to `activePlanIds`. */
   activePlanId?: string;
   /** The meal plan the Food tab follows. Missing = the newest meal plan. */
   activeMealPlanId?: string;

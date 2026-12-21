@@ -33,7 +33,7 @@ export function Train({ data, onDraft, onOverride, reload, goPlan }: Props) {
     return <Logger draft={draft} plan={plan} suggest={suggest} unit={settings.unit} onDraft={onDraft} onOverride={onOverride} reload={reload} />;
   }
 
-  const start = (w: Workout) => onDraft(startSession(w, sessions, overrides, settings.progressionMode, settings.unit));
+  const start = (w: Workout) => onDraft(startSession(w, sessions, overrides, settings.progressionMode, settings.unit, new Date(), plan.id));
   const status = scheduleStatus(plan, sessions);
   const featured = status.kind === 'today' || status.kind === 'next' ? status.workout : null;
   const others = plan.workouts.filter((w) => w.id !== featured?.id);

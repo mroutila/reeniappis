@@ -1,4 +1,5 @@
 import { migrateData } from './migrate.ts';
+import { MAX_ACTIVE } from './plans.ts';
 import { MAX_ITEMS, normalizeMealPlan, parseItems, SLOTS } from './meals.ts';
 import type { MealLog, MealPlan, Override, Plan, Session, Settings, WeightEntry } from './types.ts';
 
@@ -6,7 +7,7 @@ import type { MealLog, MealPlan, Override, Plan, Session, Settings, WeightEntry 
 export interface Backup {
   app: 'reeniappi';
   /** 1 = before exercise ids, 2 = one plan, 3 = all plans, 4 = body weight (all upgraded on import), 5 = meal plans. */
-  version: 5;
+  version: 6;
   exportedAt: string;
   plans: Plan[];
   weights: WeightEntry[];
@@ -36,7 +37,7 @@ export function makeBackup(
 ): Backup {
   return {
     app: 'reeniappi',
-    version: 5,
+    version: 6,
     exportedAt: now.toISOString(),
     plans: data.plans,
     weights: data.weights ?? [],
@@ -141,7 +142,7 @@ export function parseBackup(text: string): BackupResult {
   if (!isObj(v) || v.app !== 'reeniappi') {
     return { ok: false, error: "This isn't a Reeniäppi backup. To load a training plan, use the Plan tab." };
   }
-  if (v.version !== 1 && v.version !== 2 && v.version !== 3 && v.version !== 4 && v.version !== 5) {
+  if (v.version !== 1 && v.version !== 2 && v.version !== 3 && v.version !== 4 && v.version !== 5 && v.version !== 6) {
     return { ok: false, error: `This backup is from a newer version of the app (format ${String(v.version)}).` };
   }
   // Formats 1–2 hold one plan; format 3 holds all of them.
@@ -167,7 +168,12 @@ export function parseBackup(text: string): BackupResult {
   // A damaged schedule is dropped rather than rejecting the whole backup.
   for (const p of plans) if (p.schedule !== undefined && !validSchedule(p.schedule)) delete p.schedule;
   const m = migrateData({ plans, sessions: v.sessions as Session[], overrides });
-  if (typeof s.activePlanId === 'string' && m.plans.some((p) => p.id === s.activePlanId)) settings.activePlanId = s.activePlanId;
+  // Format 6 keeps a list of active plans; older backups had one.
+  const rawIds: unknown[] = Array.isArray(s.activePlanIds) ? s.activePlanIds : typeof s.activePlanId === 'string' ? [s.activePlanId] : [];
+  const activeIds = [...new Set(rawIds.filter((id): id is string => typeof id === 'string' && m.plans.some((p) => p.id === id)))].slice(0, MAX_ACTIVE);
+  if (activeIds.length) settings.activePlanIds = activeIds;
+  // A plan id on a workout that names no plan in the backup is dropped; the workout still counts by its workout.
+  for (const x of m.sessions) if (x.planId !== undefined && (typeof x.planId !== 'string' || !m.plans.some((p) => p.id === x.planId))) delete x.planId;
   // Body weight arrived in format 4; damaged readings are skipped rather than rejecting the backup.
   const weights: WeightEntry[] = Array.isArray(v.weights)
     ? v.weights.filter(
@@ -195,7 +201,7 @@ export function parseBackup(text: string): BackupResult {
     ok: true,
     backup: {
       app: 'reeniappi',
-      version: 5,
+      version: 6,
       exportedAt: typeof v.exportedAt === 'string' ? v.exportedAt : '',
       plans: m.plans,
       weights,

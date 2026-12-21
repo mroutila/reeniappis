@@ -34,9 +34,9 @@ describe('backup', () => {
     expect(r3.ok).toBe(true);
     if (!r3.ok) return;
     expect(r3.backup.plans.map((p) => p.id)).toEqual(['p1', 'p2']);
-    expect(r3.backup.settings.activePlanId).toBe('p2');
+    expect(r3.backup.settings.activePlanIds).toEqual(['p2']);
     const stale = parseBackup(JSON.stringify({ ...v3, settings: { ...settings, activePlanId: 'gone' } }));
-    expect(stale.ok && stale.backup.settings.activePlanId).toBe(undefined);
+    expect(stale.ok && stale.backup.settings.activePlanIds).toBe(undefined);
   });
 
   it('round-trips body weight and skips damaged readings', () => {
@@ -115,11 +115,11 @@ describe('backup', () => {
     expect(typeof id).toBe('string');
     expect(r.backup.sessions[0].entries[0].exerciseId).toBe(id);
     expect(r.backup.overrides[0].exercise).toBe(id);
-    expect(r.backup.version).toBe(5);
+    expect(r.backup.version).toBe(6);
   });
 
   it('rejects a newer format version', () => {
-    const r = parseBackup(JSON.stringify({ ...makeBackup({ plans: [plan], sessions, overrides: [], settings }), version: 6 }));
+    const r = parseBackup(JSON.stringify({ ...makeBackup({ plans: [plan], sessions, overrides: [], settings }), version: 7 }));
     expect(r.ok).toBe(false);
   });
 
@@ -165,5 +165,27 @@ describe('backup reminder', () => {
   it('stamps the backup with its own time', () => {
     const text = backupJson({ plans: [], sessions: [], overrides: [], settings: base }, now);
     expect(JSON.parse(text).settings.lastBackupAt).toBe(now.toISOString());
+  });
+});
+
+describe('two active plans (format 6)', () => {
+  it('keeps the active plans and the plan on each workout, and upgrades the single active plan', () => {
+    const p1 = { id: 'p1', name: 'Strength', unit: 'kg' as const, importedAt: '2026-12-01T00:00:00.000Z', workouts: [{ id: 'wa', name: 'A', exercises: [] }] };
+    const p2 = { ...p1, id: 'p2', name: 'Run', importedAt: '2026-12-02T00:00:00.000Z' };
+    const base = { id: 'settings' as const, unit: 'kg' as const, progressionMode: 'any' as const };
+    const sessions = [
+      { id: 's1', date: '2026-12-03T10:00:00.000Z', planId: 'p2', workoutId: 'wa', workoutName: 'A', status: 'done' as const, entries: [] },
+      { id: 's2', date: '2026-12-04T10:00:00.000Z', planId: 'gone', workoutId: 'wa', workoutName: 'A', status: 'done' as const, entries: [] },
+    ];
+    const b = makeBackup({ plans: [p1, p2], sessions, overrides: [], settings: { ...base, activePlanIds: ['p1', 'p2', 'gone'] } });
+    expect(b.version).toBe(6);
+    const r = parseBackup(JSON.stringify(b));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.backup.settings.activePlanIds).toEqual(['p1', 'p2']);
+    expect(r.backup.sessions.map((x) => x.planId)).toEqual(['p2', undefined]);
+    const old = parseBackup(JSON.stringify({ ...b, version: 5, settings: { ...base, activePlanId: 'p2' } }));
+    expect(old.ok && old.backup.settings.activePlanIds).toEqual(['p2']);
+    expect(old.ok && 'activePlanId' in old.backup.settings).toBe(false);
   });
 });

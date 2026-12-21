@@ -45,7 +45,7 @@ export function PlanScreen({ data, reload, startNew = false, onStarted }: Props)
   }, []);
   const hasDraft = data.sessions.some((s) => s.status === 'draft');
   const { plan } = data;
-  const others = sortPlans(data.plans, plan?.id).filter((p) => p.id !== plan?.id);
+  const others = sortPlans(data.plans, plan ? [plan.id] : []).filter((p) => p.id !== plan?.id);
 
   const [sampleMsg, setSampleMsg] = useState('');
   const downloadSample = () => {
